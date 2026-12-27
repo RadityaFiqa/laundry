@@ -42,6 +42,9 @@ export function addDays(day: Day, count: number): Day {
 export const daysBetween = (from: Day, to: Day) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
+/** ISO weekday: 1 is Monday, 7 is Sunday. */
+export const weekdayOf = (day: Day) => new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
+
 export const startOfMonth = (day: Day): Day => `${day.slice(0, 7)}-01`;
 
 /** `startOfMonth` of the month `count` months away. */

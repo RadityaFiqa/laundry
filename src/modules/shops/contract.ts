@@ -78,6 +78,8 @@ export type FeedbackSettingsInput = z.output<typeof feedbackSettingsInput>;
 
 export const shopSettingsSchema = z.object({
   name: z.string(),
+  /** What customers read: "Bersih Jaya Pusat". */
+  publicName: z.string(),
   address: z.string().nullable(),
   whatsapp: z.string(),
   openingHours: openingHoursSchema,

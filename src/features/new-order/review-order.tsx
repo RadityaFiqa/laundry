@@ -3,13 +3,14 @@ import { Minus, Pencil, Plus } from "lucide-react";
 import { useEffect } from "react";
 import { ItemRows } from "@/features/orders/item-rows";
 import { errorMessage } from "@/shared/api/errors";
-import { addDays, type Day } from "@/shared/lib/dates";
+import { formatClock } from "@/shared/lib/clock";
+import { addDays, type Day, weekdayOf } from "@/shared/lib/dates";
 import { formatDay, formatRupiah } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
 import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
 import { Button, ButtonLink } from "@/shared/ui/button";
-import { LoadState } from "@/shared/ui/feedback";
+import { LoadState, Notice } from "@/shared/ui/feedback";
 import { Field, FormError } from "@/shared/ui/field";
 import { ActionBar, Card } from "@/shared/ui/screen";
 import { Segmented } from "@/shared/ui/segmented";
@@ -67,11 +68,16 @@ export function ReviewOrder() {
   const { data } = quote;
   const fresh = !quote.isPlaceholderData && !quote.isError;
   const dueOn = draft.dueOn ?? data.suggestedDueOn;
-  const dates = [
-    addDays(data.suggestedDueOn, -1),
-    data.suggestedDueOn,
-    addDays(data.suggestedDueOn, 1),
-  ].filter((day) => day > data.today || day === data.suggestedDueOn);
+  const readyTimeOf = (day: Day) => data.readyTimes[weekdayOf(day) - 1];
+  // One open day earlier and one later than suggested.
+  const nextOpen = (step: 1 | -1) =>
+    [1, 2, 3, 4, 5, 6, 7]
+      .map((count) => addDays(data.suggestedDueOn, count * step))
+      .find((day) => readyTimeOf(day));
+  const dates = [nextOpen(-1), data.suggestedDueOn, nextOpen(1)].filter(
+    (day): day is Day => day !== undefined && (day > data.today || day === data.suggestedDueOn),
+  );
+  const readyTime = readyTimeOf(dueOn);
   if (!dates.includes(dueOn)) dates.push(dueOn);
 
   return (
@@ -99,7 +105,8 @@ export function ReviewOrder() {
             />
             <div className="flex min-h-12 items-center justify-between gap-3">
               <p className="font-medium text-[13px] text-text-muted">
-                Pukul 17.00, layanan terlama {data.longestDays} hari.
+                {readyTime && `Pukul ${formatClock(readyTime)}, `}layanan terlama {data.longestDays}{" "}
+                hari.
               </p>
               <label className="relative flex min-h-12 shrink-0 items-center font-semibold text-[13px] text-primary-pressed">
                 Tanggal lain
@@ -116,6 +123,11 @@ export function ReviewOrder() {
               </label>
             </div>
           </div>
+          {!readyTime && (
+            <Notice tone="alert">
+              Cabang tutup pada {formatDay(dueOn)}. Pelanggan tidak bisa mengambil cucian hari itu.
+            </Notice>
+          )}
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="font-semibold text-[15px]">Jumlah kantong</p>

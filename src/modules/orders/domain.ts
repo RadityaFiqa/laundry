@@ -1,7 +1,7 @@
 import { AppError } from "@/shared/lib/app-error";
-import { addDays, type Day, dayOf, instantAt } from "@/shared/lib/dates";
+import { type Day, instantAt } from "@/shared/lib/dates";
 import { formatQuantity, type Unit } from "@/shared/lib/format";
-import { type ChangeStatusInput, type OrderStatus, READY_TIME } from "./contract";
+import type { ChangeStatusInput, OrderStatus } from "./contract";
 
 /** Pure rules: no database, no framework. */
 const FLOW: readonly OrderStatus[] = [
@@ -42,14 +42,8 @@ export function assertCanHandOver(order: Movable) {
     throw new AppError("RULE_VIOLATION", "Cucian ini belum ditandai siap.");
 }
 
-/** Follows the slowest service, and never promises a time that has already passed. */
-export function suggestDueOn(now: Date, longestDays: number, timeZone: string): Day {
-  const day = addDays(dayOf(now, timeZone), longestDays);
-  return instantAt(day, READY_TIME, timeZone) > now ? day : addDays(day, 1);
-}
-
-export function dueInstant(day: Day, now: Date, timeZone: string) {
-  const due = instantAt(day, READY_TIME, timeZone);
+export function dueInstant(day: Day, time: string, now: Date, timeZone: string) {
+  const due = instantAt(day, time, timeZone);
   if (due <= now) throw new AppError("RULE_VIOLATION", "Tanggal siap sudah lewat. Pilih lagi.");
   return due;
 }

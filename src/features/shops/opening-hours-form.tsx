@@ -4,6 +4,7 @@ import { useState } from "react";
 import { type OpeningHours, openingHoursSchema } from "@/modules/shops/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
+import { formatClock, parseClock } from "@/shared/lib/clock";
 import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { LoadState, Notice } from "@/shared/ui/feedback";
@@ -25,8 +26,36 @@ const toRows = (hours: OpeningHours): Row[] =>
     };
   });
 
-const TIME =
-  "h-12 w-[104px] min-w-0 rounded-md border border-border-control bg-surface px-1.5 text-center font-semibold text-[15px]";
+/** Typed as "8", "8.30", or "0830", and shown as "08.30" once finished. */
+function ClockInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (time: string) => void;
+}) {
+  const [typing, setTyping] = useState<string>();
+  return (
+    <input
+      inputMode="decimal"
+      autoComplete="off"
+      required
+      maxLength={5}
+      placeholder="08.00"
+      aria-label={label}
+      value={typing ?? formatClock(value)}
+      onChange={(event) => {
+        setTyping(event.target.value);
+        // Something unfinished is kept as typed, so saving explains it instead of changing it.
+        onChange(parseClock(event.target.value) ?? event.target.value);
+      }}
+      onBlur={() => setTyping(undefined)}
+      className="h-12 w-[68px] min-w-0 rounded-md border border-border-control bg-surface text-center font-semibold text-[15px] tabular-nums placeholder:text-text-muted"
+    />
+  );
+}
 
 function Form({ hours, name }: { hours: OpeningHours; name: string }) {
   const { shop, path } = useShop();
@@ -96,24 +125,18 @@ function Form({ hours, name }: { hours: OpeningHours; name: string }) {
               </label>
               {row.open ? (
                 <span className="flex items-center gap-1">
-                  <input
-                    type="time"
-                    required
-                    aria-label={`${day}, buka`}
+                  <ClockInput
+                    label={`${day}, buka`}
                     value={row.opensAt}
-                    onChange={(event) => change(row.weekday, { opensAt: event.target.value })}
-                    className={TIME}
+                    onChange={(opensAt) => change(row.weekday, { opensAt })}
                   />
-                  <span aria-hidden className="text-text-muted">
-                    -
+                  <span aria-hidden className="px-1 font-medium text-[13px] text-text-muted">
+                    sampai
                   </span>
-                  <input
-                    type="time"
-                    required
-                    aria-label={`${day}, tutup`}
+                  <ClockInput
+                    label={`${day}, tutup`}
                     value={row.closesAt}
-                    onChange={(event) => change(row.weekday, { closesAt: event.target.value })}
-                    className={TIME}
+                    onChange={(closesAt) => change(row.weekday, { closesAt })}
                   />
                 </span>
               ) : (

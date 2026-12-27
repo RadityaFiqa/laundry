@@ -55,7 +55,7 @@ export async function getFeedbackPage(code: string) {
   ]);
   const voucher = sent ? await findVoucherByFeedback(sent.id) : undefined;
   return {
-    shopName: shop.name,
+    shopName: shop.publicName,
     number: formatOrderNumber(order.orderDate, order.dailyNumber),
     timeZone: shop.timeZone,
     canReceive: canReceive(order),

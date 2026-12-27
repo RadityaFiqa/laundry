@@ -26,7 +26,15 @@ import {
   priceBenefit,
   releaseBenefits,
 } from "@/modules/promotions";
-import { describeToday, fillMessage, getShop, PACKAGE_MESSAGE } from "@/modules/shops";
+import {
+  describeToday,
+  fillMessage,
+  getShop,
+  PACKAGE_MESSAGE,
+  readyTimeOn,
+  readyTimes,
+  suggestReady,
+} from "@/modules/shops";
 import { db, type Executor, inTransaction } from "@/server/db/client";
 import { env } from "@/server/env";
 import { AppError } from "@/shared/lib/app-error";
@@ -50,7 +58,6 @@ import {
   assertCanMove,
   assertNotCancelled,
   dueInstant,
-  suggestDueOn,
   summarizeQuantity,
   toTrackingStage,
 } from "./domain";
@@ -114,7 +121,8 @@ export async function quoteOrder(actor: ShopActor, input: QuoteInput): Promise<Q
   ]);
   const now = new Date();
   const { customerId } = input;
-  const [options, priced] = await Promise.all([
+  const [{ openingHours }, options, priced] = await Promise.all([
+    getShop(shopId),
     listBenefits({ shopId, customerId, lines, timeZone }),
     input.benefit
       ? priceBenefit(db(), {
@@ -137,7 +145,8 @@ export async function quoteOrder(actor: ShopActor, input: QuoteInput): Promise<Q
     benefit: priced && { label: priced.label, amount },
     total: subtotal - amount,
     today: dayOf(now, timeZone),
-    suggestedDueOn: suggestDueOn(now, longestDays, timeZone),
+    suggestedDueOn: suggestReady(now, longestDays, openingHours, timeZone).date,
+    readyTimes: readyTimes(openingHours),
     longestDays,
     hasLaundry: lines.some((line) => line.serviceId),
     sellsPackage: lines.some((line) => line.packageId),
@@ -188,7 +197,8 @@ export async function createOrder(actor: ShopActor, input: CreateOrderInput) {
 
     // An order that only sells a package has nothing to wash, so it is finished at once.
     const hasLaundry = lines.some((line) => line.serviceId);
-    const dueOn = input.dueOn ?? suggestDueOn(now, longestOf(lines), timeZone);
+    const { openingHours } = await getShop(shopId, tx);
+    const dueOn = input.dueOn ?? suggestReady(now, longestOf(lines), openingHours, timeZone).date;
     const saved = await repository.insertOrder(
       tx,
       {
@@ -201,7 +211,9 @@ export async function createOrder(actor: ShopActor, input: CreateOrderInput) {
         status: hasLaundry ? "received" : "completed",
         completedAt: hasLaundry ? null : now,
         receivedAt: now,
-        dueAt: hasLaundry ? dueInstant(dueOn, now, timeZone) : now,
+        dueAt: hasLaundry
+          ? dueInstant(dueOn, readyTimeOn(dueOn, openingHours), now, timeZone)
+          : now,
         bagCount: input.bagCount,
         notes: input.notes,
         promotionId: benefit?.input.kind === "promotion" ? benefit.input.id : null,
@@ -298,7 +310,7 @@ export async function getOrder(actor: ShopActor, id: string): Promise<OrderDetai
   const message = (template: string, link: string) =>
     fillMessage(template, {
       customerName: row.customerName,
-      shopName: shop.name,
+      shopName: shop.publicName,
       orderNumber: card.number,
       total: card.total,
       balanceDue: card.balanceDue,
@@ -340,7 +352,7 @@ export async function getOrder(actor: ShopActor, id: string): Promise<OrderDetai
       ready: message(shop.messageReady, trackingUrl),
       completed: message(shop.messageCompleted, `${trackingUrl}/feedback`),
     },
-    shop: { name: shop.name, whatsapp: shop.whatsapp },
+    shop: { name: shop.publicName, whatsapp: shop.whatsapp },
   };
 }
 
@@ -524,7 +536,7 @@ export async function getTracking(code: string) {
     balanceDue: row.balanceDue ?? 0,
     timeZone: shop.timeZone,
     shop: {
-      name: shop.name,
+      name: shop.publicName,
       whatsapp: shop.whatsapp,
       openingHours: describeToday(shop.openingHours, new Date(), shop.timeZone),
     },

@@ -19,9 +19,6 @@ export const orderStatusSchema = z.enum([
 ]);
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 
-/** Laundry is ready at this time of day. */
-export const READY_TIME = "17:00";
-
 // --- Making an order
 
 const itemInput = z.discriminatedUnion("kind", [
@@ -80,6 +77,8 @@ export const quoteSchema = z.object({
   total: z.int(),
   today: daySchema,
   suggestedDueOn: daySchema,
+  /** Per weekday, Monday first: when laundry is ready ("17:00"), or null on a closed day. */
+  readyTimes: z.array(z.string().nullable()).length(7),
   longestDays: z.int(),
   /** False when the order only sells packages. */
   hasLaundry: z.boolean(),

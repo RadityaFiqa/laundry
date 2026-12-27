@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { instantAt } from "@/shared/lib/dates";
-import { assertCanMove, suggestDueOn, summarizeQuantity, toTrackingStage } from "./domain";
+import { assertCanMove, summarizeQuantity, toTrackingStage } from "./domain";
 
 const order = { status: "washing", holdReason: null, cancelledAt: null } as const;
 
@@ -23,13 +22,6 @@ describe("assertCanMove", () => {
 });
 
 it("hides shop steps from customers", () => expect(toTrackingStage("ironing")).toBe("processing"));
-
-it("promises the slowest service, and never a time that has passed", () => {
-  const at = (time: string) => instantAt("2026-12-27", time, "Asia/Jakarta");
-  expect(suggestDueOn(at("09:00"), 2, "Asia/Jakarta")).toBe("2026-12-29");
-  expect(suggestDueOn(at("09:00"), 0, "Asia/Jakarta")).toBe("2026-12-27");
-  expect(suggestDueOn(at("18:00"), 0, "Asia/Jakarta")).toBe("2026-12-28");
-});
 
 it("adds up kilos and pieces separately", () =>
   expect(

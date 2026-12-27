@@ -17,7 +17,7 @@ import {
   type ShopSettings,
   timeZoneSchema,
 } from "./contract";
-import { DEFAULT_HOURS } from "./domain";
+import { DEFAULT_HOURS, publicName } from "./domain";
 import { DEFAULT_MESSAGES } from "./messages";
 import * as repository from "./repository";
 
@@ -33,6 +33,7 @@ export async function getShop(shopId: string, executor: Executor = db()): Promis
   if (!row) throw new AppError("NOT_FOUND", "Cabang tidak ditemukan.");
   return {
     name: row.name,
+    publicName: publicName(row.businessName, row.name),
     address: row.address,
     whatsapp: row.whatsapp,
     openingHours,

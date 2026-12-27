@@ -42,9 +42,9 @@ function stepDetail(step: (typeof STEPS)[number], tracking: Tracking) {
 function Explanation({ tracking }: { tracking: Tracking }) {
   if (!tracking.hasLaundry) return "Kilonya bisa dipakai mulai cucian berikutnya.";
   if (tracking.stage === "completed") return "Terima kasih sudah mencuci di tempat kami.";
-  if (tracking.stage === "ready")
-    return `${tracking.shop.openingHours ? `${tracking.shop.openingHours}. ` : ""}Tunjukkan nomor nota kepada kasir.`;
-  return `Perkiraan siap ${formatDateTime(tracking.dueAt, tracking.timeZone)}.`;
+  const hours = tracking.shop.openingHours ? `${tracking.shop.openingHours}. ` : "";
+  if (tracking.stage === "ready") return `${hours}Tunjukkan nomor nota kepada kasir.`;
+  return `Perkiraan siap ${formatDateTime(tracking.dueAt, tracking.timeZone)}. ${hours}`;
 }
 
 /** Server-rendered on purpose: customers open it once, on any phone. */

@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, ne, sql } from "drizzle-orm";
 import type { Executor } from "@/server/db/client";
-import { services, shopOpeningHours, shopServices, shops } from "@/server/db/schema";
+import { businesses, services, shopOpeningHours, shopServices, shops } from "@/server/db/schema";
 import type { OpeningHours } from "./contract";
 
 /** Returns nothing when the business already has a branch with this name. */
@@ -53,7 +53,11 @@ export async function oldestTimeZone(db: Executor, businessId: string) {
 }
 
 export async function findById(db: Executor, shopId: string) {
-  const [row] = await db.select().from(shops).where(eq(shops.id, shopId));
+  const [row] = await db
+    .select({ ...getTableColumns(shops), businessName: businesses.name })
+    .from(shops)
+    .innerJoin(businesses, eq(businesses.id, shops.businessId))
+    .where(eq(shops.id, shopId));
   return row;
 }
 

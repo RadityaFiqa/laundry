@@ -59,6 +59,38 @@ test("chooses a period and keeps it while moving around", async ({ page }) => {
   await expect(page.getByText("Ubah")).toBeVisible();
 });
 
+test("skips closed days in new orders, and warns when one is picked", async ({ page }) => {
+  await page.goto("/shops");
+  await page.getByRole("link", { name: /Cabang Timur/ }).click();
+  await expect(page.getByRole("heading", { name: "Pesanan" })).toBeVisible();
+  const branch = new URL(page.url()).pathname.replace("/orders", "");
+  await page.goto(`${branch}/settings/hours`);
+  // Open on one day only: everything is ready on that day of the week.
+  for (const day of ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Minggu"])
+    await page.getByRole("checkbox", { name: day }).uncheck();
+  await page.getByLabel("Sabtu, tutup").fill("7");
+  await page.getByRole("button", { name: "Simpan jam buka" }).click();
+  await expect(page.getByText("Jam tutup harus setelah jam buka.")).toBeVisible();
+  await page.getByLabel("Sabtu, tutup").fill("15.30");
+  await page.getByRole("button", { name: "Simpan jam buka" }).click();
+  await expect(page.getByText("Jam buka tersimpan.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Sabtu, tutup")).toHaveValue("15.30");
+
+  await page.goto(`${branch}/orders/new/customer`);
+  await page.getByLabel("Nama", { exact: true }).fill("Pak Tutup");
+  await page.getByLabel("Nomor WhatsApp").fill("0812-7777-0001");
+  await page.getByRole("button", { name: "Simpan pelanggan" }).click();
+  await page.getByRole("link", { name: /^Cuci setrika/ }).click();
+  await page.getByRole("button", { name: "3", exact: true }).click();
+  await page.getByRole("button", { name: "Simpan berat" }).click();
+  await page.getByRole("link", { name: "Periksa nota" }).click();
+  await expect(page.getByText(/Pukul 15\.30/)).toBeVisible();
+  await expect(page.getByRole("radio", { checked: true })).toHaveAccessibleName(/Sab|Besok/);
+  await page.getByLabel("Tanggal lain").fill("2099-01-04");
+  await expect(page.getByText(/Cabang tutup pada Min 4 Jan/)).toBeVisible();
+});
+
 test("changes a price without touching stored orders", async ({ page }) => {
   await page.goto(at("/settings/services"));
   await page.getByRole("link", { name: /Selimut/ }).click();
