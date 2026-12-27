@@ -21,13 +21,19 @@ Buka **Ringkasan**. Cocokkan **Tunai** dengan uang di laci, serta **QRIS** dan *
 | Harga dan layanan | Pengaturan, **Layanan dan harga**. Nota lama tidak berubah. |
 | Diskon dan paket | Ringkasan, **Diskon, paket**. Pilih apakah tampil di halaman lacak. |
 | Diskon untuk feedback (sekali per nomor), tautan Google Maps | Pengaturan, **Feedback dan promo** |
-| Data pelanggan, kuota paket, pengingat | Menu **Pelanggan** |
-| Promo di pesan pengingat | Ringkasan, **Diskon, paket**. Hanya yang tampil di halaman lacak yang bisa dipilih. |
-| Alamat, nomor WhatsApp, jam buka, rak | Pengaturan, **Data toko** |
+| Data pelanggan, kuota paket | Menu **Pelanggan** |
+| Jarak, diskon, dan teks pengingat | Pengaturan, **Pengingat** |
+| Alamat, nomor WhatsApp, rak | Pengaturan, **Data toko** |
+| Jam buka tiap hari | Pengaturan, **Jam buka**. Tanggal siap melompati hari tutup; nota lama tidak berubah. |
 | Isi pesan WhatsApp | Pengaturan, **Teks WhatsApp** |
-| Karyawan baru, HP hilang, lupa kata sandi | Pengaturan, **Karyawan** |
+| Karyawan baru, lupa kata sandi | Pengaturan, **Karyawan** |
+| Cabang baru, semua cabang | Tekan nama cabang di atas layar |
 
+- **Pengaturan mengikuti cabang yang dibuka.** Untuk mengubah harga atau jam cabang lain, pindah dulu lewat nama cabang di atas layar.
+- **Karyawan baru** mendaftar lewat tautan dari Anda. Akunnya baru bisa dipakai setelah Anda memilih peran dan cabangnya.
+- **Lupa kata sandi.** Buka karyawannya, buat tautan, lalu kirim langsung kepadanya. Tautan berlaku 30 menit dan sekali pakai.
+- **Hasil pengingat** tampil di Pelanggan, tab **Lama absen**: berapa yang diingatkan, yang kembali dalam 30 hari, dan uang masuknya.
 - **Karyawan keluar?** Nonaktifkan akunnya hari itu juga. Ia langsung keluar dari semua HP.
 - **Membatalkan** nota, pembayaran, atau pengeluaran selalu meminta alasan. Catatannya tetap ada.
 - **Jangan menjanjikan diskon untuk ulasan Google.** Diskon hanya untuk feedback di web, berapa pun bintangnya.
-- **Simpan 10 kode cadangan Anda di luar HP.** Bila Anda satu-satunya Pemilik, tidak ada orang lain di aplikasi yang bisa mengatur ulang verifikasi Anda. Akun Pemilik kedua adalah cadangan terbaik.
+- **Pasang verifikasi 2 langkah untuk akun Anda** di Pengaturan, **Keamanan akun**, dan simpan 10 kode cadangannya di luar HP. Akun Pemilik kedua adalah cadangan terbaik.

@@ -19,6 +19,7 @@
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=.env scripts/migrate.ts",
+    "db:backup": "tsx --env-file=.env scripts/backup.ts",
     "db:rehearse": "tsx --env-file=.env scripts/rehearse.ts",
     "owner:create": "tsx --conditions=react-server --env-file=.env scripts/create-owner.ts",
     "db:seed": "tsx --conditions=react-server --env-file=.env scripts/seed.ts"

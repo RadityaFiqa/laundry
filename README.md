@@ -17,22 +17,32 @@ pnpm run dev
 
 Buka http://localhost:3000. Memakai port lain? Samakan `APP_ORIGIN` di `.env`, karena server menolak login dari alamat yang berbeda. Masukkan kunci dari `db:seed` ke Google Authenticator untuk mendapat kode.
 
-`db:seed` hanya untuk database pengembangan yang masih kosong. Untuk toko sungguhan, pakai dua perintah ini sebagai gantinya:
+`db:seed` hanya untuk database pengembangan yang masih kosong. Laundry sungguhan mendaftar di `/register`: isi nama laundry, cabang, dan email, lalu buka tautan di email. Selama pengembangan, email dicetak ke terminal. Server tanpa email memakai `pnpm run owner:create`, yang membuat laundry, cabang pertama, dan akun Pemilik.
 
-```bash
-pnpm run shop:setup            # data toko, layanan, dan harga dari scripts/shop-data.ts
-pnpm run owner:create          # akun Pemilik pertama
-```
+| Isi `.env`                                          | Untuk                                                                                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`, `APP_ORIGIN`, `TOTP_ENCRYPTION_KEY` | Wajib                                                                                                                                                  |
+| `SMTP_URL`, `MAIL_FROM`                             | Mengirim email pendaftaran dan reset kata sandi. Tanpa ini, di server pendaftaran tertutup dan kata sandi hanya bisa diganti lewat tautan dari Pemilik |
 
-Data toko di `scripts/shop-data.ts` masih contoh. Ubah di sana sebelum menjalankannya, atau lewat **Pengaturan** sesudahnya.
+## Mengubah database
+
+Setiap perubahan `src/server/db/schema.ts` menjadi migrasi baru lewat `pnpm run db:generate`. Sebelum menerapkannya pada database yang berisi data toko, ikuti "Pindah ke banyak cabang" di `docs/panduan/pemasangan.md`: hentikan aplikasi, `db:backup`, `db:rehearse`, lalu `db:migrate`.
 
 ## Tes
 
 ```bash
 pnpm run check
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres pnpm run test:integration
-E2E_PASSWORD=... E2E_TOTP=... pnpm run test:e2e   # nilai dari db:seed yang baru dijalankan
+pnpm run test:e2e
 ```
+
+Tes alur memakai aplikasi yang berjalan dengan database yang baru diisi `db:seed`. Jalankan aplikasinya dengan `SMTP_URL=smtp://127.0.0.1:2525` dan `MAIL_FROM=laundryku@contoh.id`, karena tes menerima emailnya sendiri di port itu. Isi variabel berikut dari keluaran `db:seed`:
+
+| Variabel                   | Isi                                              |
+| -------------------------- | ------------------------------------------------ |
+| `E2E_PASSWORD`, `E2E_TOTP` | Kata sandi dan kunci Google Authenticator contoh |
+| `E2E_SHOP`, `E2E_SHOP2`    | Kode dua cabang, bagian sesudah `/s/`            |
+| `E2E_TRACK`                | Alamat halaman lacak, `/t/...`                   |
 
 Untuk tes alur, jalankan `pnpm exec playwright install chromium` sekali, atau isi `CHROME_PATH`.
 
@@ -49,7 +59,7 @@ Web Serial untuk printer Bluetooth butuh Chrome Android 138 atau lebih baru. Raw
 
 ## Yang sudah jalan
 
-Semua fitur Rilis 1 di `docs/features.md`. Cetak struk, cetak label, dan pindai label sudah dicoba di printer dan HP asli pada tahap 0 (27 Des 2026). Alur lengkapnya masih perlu dicoba di toko, lihat `docs/panduan/uji-toko.md`.
+Semua fitur Rilis 1 di `docs/features.md`, termasuk banyak laundry dan cabang, pendaftaran, jam buka per hari, pelanggan, paket prabayar, dan pengingat. Keadaannya ada di `docs/progress-phase-2.md`. Cetak struk, cetak label, dan pindai label dicoba di printer dan HP asli pada tahap 0 (27 Des 2026), sebelum fase 2. Alur lengkapnya masih perlu dicoba di toko, lihat `docs/panduan/uji-toko.md`.
 
 ## Panduan
 

@@ -5,6 +5,8 @@ x-app-environment: &app-environment
   DATABASE_URL: postgresql://laundryku:${POSTGRES_PASSWORD:?}@db:5432/laundryku
   APP_ORIGIN: https://${DOMAIN:?}
   TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?}
+  SMTP_URL: ${SMTP_URL:-}
+  MAIL_FROM: ${MAIL_FROM:-}
 
 services:
   caddy:

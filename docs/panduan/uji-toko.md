@@ -6,7 +6,9 @@ Jalankan aplikasi berdampingan dengan nota kertas. Berhenti memakai kertas hanya
 
 - [ ] Data toko, harga, rak, dan nomor WhatsApp sudah benar, bukan contoh
 - [ ] Tautan ulasan Google Maps sudah diisi dan terbuka ke toko Anda
-- [ ] Setiap karyawan masuk dengan akunnya sendiri dan menyimpan kode cadangan
+- [ ] Setiap karyawan masuk dengan akunnya sendiri dan hanya melihat cabangnya
+- [ ] Jam buka tiap hari sudah benar, dan nota baru tidak menjanjikan hari tutup
+- [ ] Email pendaftaran dan reset kata sandi sampai, bukan di folder spam
 - [ ] LaundryKu dipasang di layar utama tiap HP
 - [ ] Struk dan label tercetak di printer toko, dan label bisa dipindai
 - [ ] Cadangan semalam ada di penyimpanan luar dan berhasil dipulihkan ke database uji
@@ -20,7 +22,8 @@ Jalankan aplikasi berdampingan dengan nota kertas. Berhenti memakai kertas hanya
 - [ ] Pindai label yang kusut dan yang sudah kena lembap
 - [ ] Dua HP mengubah pesanan yang sama
 - [ ] Serah terima dengan sisa bayar, lalu feedback, lalu diskonnya muncul di nota berikutnya
-- [ ] Jual paket, pakai sebagian kilonya, periksa sisanya
+- [ ] Jual paket, pakai sebagian kilonya, lalu pakai lebih dari sisanya
+- [ ] Kirim satu pengingat ke nomor sendiri, lalu lihat diskonnya di nota berikutnya
 - [ ] Pemilik membatalkan nota percobaan dengan alasan
 
 ## Setiap tutup hari

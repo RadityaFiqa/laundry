@@ -1,6 +1,6 @@
 # LaundryKu
 
-Sistem desain untuk dua hal yang memakai data yang sama: layar kasir di toko, dan halaman lacak di ponsel pelanggan. Aplikasi ini untuk satu toko, dipakai di HP Android (lebar 360px) dengan printer 58 mm, tanpa antar jemput. Kasir bekerja cepat dengan tangan yang sering basah. Pelanggan hanya ingin tahu satu hal, yaitu kapan cuciannya bisa diambil.
+Sistem desain untuk dua hal yang memakai data yang sama: layar kasir di toko, dan halaman lacak di ponsel pelanggan. Aplikasi ini dipakai banyak laundry dan cabangnya, di HP Android (lebar 360px) dengan printer 58 mm, tanpa antar jemput. Kasir bekerja cepat dengan tangan yang sering basah. Pelanggan hanya ingin tahu satu hal, yaitu kapan cuciannya bisa diambil.
 
 Arah visualnya mengambil biru, biru muda, dan kuning hangat dari referensi yang diberikan. Nilai warna, komponen, dan tata letaknya dibuat baru untuk kebutuhan POS. Mereknya LaundryKu, ditulis dengan huruf biasa karena logo belum ada.
 

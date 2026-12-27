@@ -2,7 +2,7 @@
 
 27 Des 2026 · @Raditya
 
-Satu aplikasi Next.js dan satu database PostgreSQL cukup untuk satu toko. Kasir, pemilik, dan halaman lacak pelanggan berjalan dari kode yang sama, tanpa layanan tambahan seperti Redis, antrean, atau API terpisah.
+Satu aplikasi Next.js dan satu database PostgreSQL melayani banyak laundry beserta cabangnya. Kasir, pemilik, dan halaman lacak pelanggan berjalan dari kode yang sama, tanpa layanan tambahan seperti Redis, antrean, atau API terpisah.
 
 ## Gambaran sistem
 
@@ -46,6 +46,30 @@ Pakai versi stabil dari setiap paket, dan hanya tambahkan pustaka yang mengganti
 
 Pustaka state global, GraphQL, dan WebSocket tidak diperlukan. Papan pesanan dimuat ulang oleh React Query tiap 20 detik dan saat aplikasi dibuka kembali.
 
+## Banyak laundry dan cabang
+
+Semua laundry berbagi satu database, dan setiap baris data dimiliki satu cabang atau satu laundry.
+
+| Tingkat | Tabel | Yang dimiliki |
+| --- | --- | --- |
+| Laundry | `businesses` | Karyawan, cabang, daftar layanan |
+| Cabang | `shops` | Harga, pelanggan, pesanan, paket, promo, stok, pengeluaran |
+| Penempatan | `employee_shops` | Kasir dan Petugas di cabang mana; Pemilik tidak perlu baris di sini |
+
+Tiga lapis pengaman mencegah data tertukar:
+
+1. **Tipe data.** Service yang menyentuh data cabang meminta `ShopActor`, yang hanya bisa didapat dari `enterShop`. Lupa memeriksa cabang membuat kode gagal dikompilasi.
+2. **Kunci asing gabungan.** Pesanan menunjuk pelanggan lewat `(shop_id, customer_id)`. Database menolak pesanan yang memakai pelanggan cabang lain, walau kodenya keliru.
+3. **Tes.** Dua laundry contoh saling mencoba membuka data. Tes lain gagal bila ada tabel baru tanpa pemilik.
+
+- **Cabang ada di alamat halaman**, misalnya `/s/k3f9q2/orders`, dan di setiap panggilan API. Data dua cabang tidak bercampur di cache HP.
+- **Cabang milik laundry lain dijawab “tidak ditemukan”**, sama seperti cabang yang tidak ada.
+- **Harga disimpan di `shop_services`.** Cabang baru menyalin harga cabang pertama, lalu bisa berbeda.
+- **Nomor nota dihitung per cabang.** Dua cabang bisa sama-sama punya nota 2712-018, dan label dibedakan oleh ID di kode QR.
+- **Laundry bisa dinonaktifkan** lewat `suspended_at`. Semua sesinya langsung berhenti, datanya tetap ada.
+
+Jam buka disimpan di `shop_opening_hours`, satu baris per hari buka; hari tanpa baris berarti tutup. Fungsi `promiseReady` menghitung tanggal siap dari jam ini, dan hasilnya disimpan di pesanan sehingga perubahan jam tidak menggeser nota lama.
+
 ## Struktur kode
 
 Aplikasi ini adalah monolith bermodul: satu proyek dan satu database, tetapi kode server dibagi per bidang usaha dengan batas yang diuji otomatis.
@@ -54,7 +78,9 @@ Aplikasi ini adalah monolith bermodul: satu proyek dan satu database, tetapi kod
 src/
   app/                 halaman dan alamat saja, tanpa aturan bisnis
     (shop)/            layar yang wajib login
-    login/
+      s/[shop]/        semua layar satu cabang
+      shops/  dashboard/   pilih cabang, ringkasan semua cabang
+    login/  register/  join/  forgot-password/  set-password/
     t/[code]/          halaman lacak, promo, feedback
     api/trpc/[trpc]/   satu pintu masuk API
   features/            layar per fitur: komponen dan mutasi React Query
@@ -66,8 +92,8 @@ src/
       repository.ts    satu-satunya yang menyentuh tabel
       service.ts       hak akses, transaksi, urutan kerja
       index.ts         pintu publik modul
-    identity/  payments/  customers/  catalog/  promotions/
-    feedback/  supplies/  expenses/  reports/  shop/
+    identity/  payments/  customers/  catalog/  promotions/  packages/
+    feedback/  reminders/  supplies/  expenses/  reports/  shops/
   server/              database, sesi, tRPC (init, root, routers)
   printing/            penyusun struk dan label, koneksi printer
   shared/              tombol, format rupiah, klien tRPC
@@ -119,25 +145,28 @@ Terjemahan status dan peran dikumpulkan di `labels.ts` pada tiap fitur, sehingga
 | Rak, kantong | `shelf`, `bag` |
 | Feedback, promo feedback | `feedback, voucher` |
 | Diskon, paket prabayar | `promotion, package` |
+| Kuota paket, pengingat | `package_usage, customer_reminder` |
+| Laundry, cabang | `business, shop` |
 | Pengeluaran, stok bahan | `expense, supply` |
 
 ## Database
 
-Skema lengkapnya ada di folder `drizzle/`: 22 tabel dan tiga tampilan, yaitu `order_balances`, `supply_levels`, dan `customer_package_balances`.
+Skema lengkapnya ada di folder `drizzle/`: 28 tabel dan empat tampilan, yaitu `order_balances`, `supply_levels`, `customer_package_balances`, dan `customer_activity`. Setiap perubahan ditulis sebagai migrasi baru.
 
 *Diagram: Pesanan menjadi pusat, dan uang serta status dicatat sebagai daftar (tabel utama dan hubungannya)*
 
-Panah menunjuk ke tabel yang bisa punya banyak baris\
-customers · name, whatsapp (unique) · notes\
+Panah menunjuk ke tabel yang bisa punya banyak baris; semua tabel di sini membawa pemiliknya\
+customers · name, whatsapp · notes, accepts\_reminders\
 orders · order\_date + daily\_number · tracking\_code (unique) · status, due\_at, shelf · hold\_reason, cancel\_reason\
 payments · amount, method, paid\_at · received\_by\
 order\_status\_events · status, occurred\_at · changed\_by\
-services · name, unit, price · turnaround\_days, is\_active\
+shop\_services · service\_id, price · turnaround\_days, is\_active\
 order\_items · item\_name, unit\_price · quantity, subtotal\
 employees · email, role, password\_hash · totp\_secret\_encrypted\
-Tabel pendukung: shop, sessions, recovery\_codes, daily\_order\_counters,\
-activity\_logs, feedback, vouchers, promotions, packages, customer\_packages,\
-package\_usages, expenses, supplies, supply\_movements, change\_logs
+Pemilik data: businesses, shops, shop\_opening\_hours, employee\_shops, services\
+Pendukung: sessions, password\_resets, recovery\_codes, daily\_order\_counters, feedback,\
+vouchers, promotions, packages, customer\_packages, package\_usages, customer\_reminders,\
+expenses, supplies, supply\_movements, activity\_logs, change\_logs
 
 1. **Uang disimpan sebagai bilangan bulat rupiah.** Tidak ada desimal, jadi tidak ada selisih pembulatan.
 2. **Berat memakai `numeric(6,1)`.** 3,2 kg x Rp8.000 selalu menghasilkan Rp25.600.
@@ -146,7 +175,7 @@ package\_usages, expenses, supplies, supply\_movements, change\_logs
 5. **Nomor nota diambil dari `daily_order_counters`.** Baris itu terkunci selama transaksi, sehingga dua kasir tidak mungkin mendapat nomor yang sama.
 6. **Semua tabel punya `created_at` dan `updated_at`.** Pemicu database mengisi `updated_at`, jadi tidak bisa terlupa.
 7. **Setiap tambah, ubah, dan hapus tercatat di `change_logs`**, lengkap dengan pelakunya, isi sebelum, dan isi sesudah. Kata sandi, kode, nama, nomor HP, dan catatan disamarkan. Tabel baru perlu dipasangi pemicu `set_updated_at` dan `log_change` di migrasinya.
-8. **Tanggal nota dihitung dalam zona waktu toko.** Bawaannya WIB (`Asia/Jakarta`); ganti bila toko Anda di zona lain.
+8. **Tanggal nota dihitung dalam zona waktu toko.** Bawaannya WIB (`Asia/Jakarta`); tiap cabang bisa memakai zona lain.
 
 Skema ini sudah dijalankan di PostgreSQL 16. Nota contoh menghasilkan total Rp75.600 dan sisa Rp35.600 meskipun harga dinaikkan sesudahnya, dan 40 permintaan nomor yang datang bersamaan menghasilkan 40 nomor berbeda.
 
@@ -196,13 +225,38 @@ Kode QR di label kantong berisi ID pesanan dan nomor kantong, bukan tautan lacak
 Diskon diberikan untuk feedback di web, berapa pun bintangnya. Ajakan ulasan Google Maps tampil sesudahnya, untuk semua pelanggan dan tanpa imbalan.
 
 1. Kasir menyerahkan cucian, lalu mengirim pesan selesai lewat WhatsApp dengan tautan feedback.
-2. Pelanggan mengirim feedback di `/t/[code]/feedback`. Server menyimpan feedback dan voucher dalam satu transaksi, satu kali per nota. Voucher hanya diberikan sekali per nomor pelanggan, dijaga oleh kunci unik `vouchers_customer_id_key`.
+2. Pelanggan mengirim feedback di `/t/[code]/feedback`. Server menyimpan feedback dan voucher dalam satu transaksi, satu kali per nota. Voucher hanya diberikan sekali per nomor pelanggan, dijaga oleh kunci unik `vouchers_feedback_once_key`.
 3. Halaman berikutnya menampilkan diskon, lalu tombol ke halaman ulasan toko di Google Maps.
 4. Saat pelanggan mencuci lagi, kasir memilih namanya dan voucher muncul sendiri. Baris voucher dikunci supaya hanya terpakai sekali.
 
 > ⚠️ Jangan memberi diskon untuk ulasan Google. [Kebijakan Google](https://support.google.com/contributionpolicy/answer/7400114) melarang imbalan untuk ulasan, dan juga melarang hanya mengajak pelanggan yang puas.
 
 Halaman lacak menampilkan diskon yang sedang berjalan dan paket yang dijual, selama kolom `show_on_tracking` aktif. Halaman itu tidak pernah menampilkan voucher atau sisa paket orang lain.
+
+## Paket prabayar di nota
+
+Pemotongan kuota terjadi di transaksi yang sama dengan penyimpanan nota, sehingga kilo dan tagihan tidak pernah berbeda.
+
+1. Server mengunci paket milik pelanggan di `customer_packages`, diurutkan dari yang lebih dulu berakhir. Dua kasir tidak bisa memakai kilo yang sama.
+2. Server menghitung sisa dari `customer_package_balances`, lalu membagi berat ke paket lewat `coverWithPackages` di `modules/packages/domain.ts`.
+3. Setiap paket yang terpakai menjadi satu baris `package_usages` berisi kilo dan rupiah yang ditanggung.
+4. Kekurangannya tetap menjadi tagihan. Bila pelanggan membeli paket baru di nota itu, paketnya dibuat dulu lalu ikut dihitung.
+5. HP mengirim sisa kuota yang dilihat kasir. Bila berbeda dengan server, nota ditolak dan angka terbaru tampil.
+
+Sisa kuota tidak disimpan sebagai angka. Tampilan menghitungnya dari paket dikurangi pemakaian, tanpa menghitung nota yang dibatalkan.
+
+## Pelanggan dan pengingat
+
+Daftar pelanggan yang lama tidak mencuci dihitung saat dibuka dari `customer_activity`, jadi tidak perlu tugas terjadwal.
+
+- **Masuk daftar bila** nota terakhir lebih lama dari `inactive_after_days`, tidak ada cucian atau paket yang masih berjalan, `accepts_reminders` aktif, dan belum diingatkan dalam `reminder_cooldown_days`.
+- **Pengingat dicatat saat WhatsApp dibuka.** Satu transaksi menyimpan `customer_reminders` dan voucher. ID dibuat di HP, sehingga menekan dua kali tidak membuat dua voucher.
+- **Server memeriksa ulang jarak pengingat** sambil mengunci baris pelanggan, supaya dua kasir tidak mengingatkan orang yang sama. Batas 20 sehari dijaga dengan satu kunci per cabang.
+- **Hasil bulan ini** mencari pengingat terakhir sebelum tiap nota, paling lama 30 hari, jadi satu nota hanya dihitung untuk satu pengingat.
+- **Satu voucher punya satu asal**, yaitu feedback atau pengingat.
+- **Menghapus data pelanggan** mengosongkan nama, nomor, dan catatan, lalu mengisi `anonymized_at`. Nota tetap ada untuk laporan.
+
+Pengingat dikirim satu per satu oleh kasir, paling banyak 20 sehari. [WhatsApp melarang pesan massal](https://faq.whatsapp.com/361005896189245/) dan bisa memblokir nomor yang sering dilaporkan penerimanya.
 
 ## Stok dan pengeluaran
 
@@ -214,19 +268,24 @@ Membeli bahan cukup dicatat sekali: satu transaksi menyimpan pengeluaran di `exp
 
 ## Login dan keamanan
 
-Setiap karyawan masuk dengan email dan kata sandi, lalu enam angka dari Google Authenticator.
+Setiap orang masuk dengan email dan kata sandi. Verifikasi 2 langkah dengan Google Authenticator opsional, dan disarankan untuk Pemilik.
 
-1. **Akun dibuat Pemilik.** Pemilik mengisi email dan peran, lalu memberikan kata sandi sementara yang wajib diganti.
-2. **Verifikasi 2 langkah dipasang saat pertama masuk.** Karyawan menambahkan LaundryKu ke Google Authenticator dan mendapat 10 kode cadangan. Layar toko belum terbuka sebelum langkah ini selesai.
-3. **Masuk berikutnya meminta kode baru.** Sesi berlaku 12 jam, jadi cukup sekali masuk tiap hari kerja.
-4. **HP hilang.** Karyawan memakai kode cadangan, atau Pemilik mengatur ulang verifikasinya. Kode cadangan Pemilik perlu disimpan di luar HP.
+1. **Laundry baru mendaftar sendiri.** Pemilik mengisi nama laundry, cabang, dan email. Kata sandi dibuat dari tautan email, sehingga alamatnya pasti miliknya.
+2. **Karyawan bergabung lewat tautan Pemilik.** Akunnya baru bisa dipakai setelah Pemilik memilih peran dan cabang.
+3. **Lupa kata sandi.** Tautan dikirim lewat email, atau dibuatkan Pemilik. Tautan berlaku 30 menit, sekali pakai, dan paling banyak tiga email per jam. Setelah kata sandi diganti, semua sesi berakhir.
+4. **Verifikasi 2 langkah.** Yang mengaktifkannya mendapat 10 kode cadangan. Reset kata sandi tidak mematikannya.
+5. **Sesi berlaku 12 jam**, jadi cukup sekali masuk tiap hari kerja.
+
+Halaman daftar dan lupa kata sandi selalu menjawab sama, terdaftar atau tidak. Rahasia di tautan ditaruh setelah tanda `#`, sehingga tidak tercatat di log server.
 
 | Hak | Pemilik | Kasir | Petugas |
 | --- | --- | --- | --- |
 | Mengubah status dan rak | Ya | Ya | Ya |
 | Membuat nota, menerima bayar, serah terima | Ya | Ya | Tidak |
 | Menjual paket, memakai diskon di nota | Ya | Ya | Tidak |
-| Kelola pelanggan dan melihat kuota paketnya | Ya | Ya | Tidak |
+| Membuka semua cabang, menambah cabang, menyetujui karyawan | Ya | Tidak | Tidak |
+| Melihat dan mengubah pelanggan, melihat kuota paket, mengirim pengingat | Ya | Ya | Tidak |
+| Menghapus data pelanggan, mengatur pengingat, melihat hasilnya | Ya | Tidak | Tidak |
 | Membatalkan nota atau pembayaran | Ya | Tidak | Tidak |
 | Ringkasan, laporan, harga, diskon, paket, stok, pengeluaran, karyawan | Ya | Tidak | Tidak |
 
@@ -258,6 +317,7 @@ Mulai dengan satu VPS yang menjalankan tiga kontainer lewat Docker Compose: Cadd
 - **Cara memasang, mencadangkan, dan memulihkan** ada di `docs/panduan/pemasangan.md`.
 - **Coba pulihkan cadangan sebulan sekali** ke database uji.
 - **Migrasi database berjalan sebelum versi baru dinyalakan**, dan hanya menambah kolom atau tabel dulu.
+- **Email.** Pendaftaran dan reset kata sandi membutuhkan layanan email (SMTP) dengan domain Anda sendiri. Tanpa itu, laundry baru tidak bisa mendaftar, dan kata sandi hanya bisa diganti lewat tautan dari Pemilik.
 - **Pantau dua hal dari luar:** aplikasi masih menjawab, dan cadangan semalam berhasil.
 
 ## Urutan pengerjaan
@@ -265,13 +325,14 @@ Mulai dengan satu VPS yang menjalankan tiga kontainer lewat Docker Compose: Cadd
 Kerjakan yang paling tidak pasti lebih dulu, lalu satu alur utuh dari nota sampai serah terima.
 
 1. **Uji cetak.** Satu halaman yang mencetak struk dan label QR ke printer Anda, lalu memindai label itu dari HP Anda.
-2. **Fondasi.** Proyek Next.js, skema database, login email dengan verifikasi 2 langkah, komponen dasar.
+2. **Fondasi.** Proyek Next.js, skema database, login email, pendaftaran, cabang, komponen dasar.
 3. **Nota baru.** Pelanggan, layanan, bayar atau DP, cetak, kirim WhatsApp.
 4. **Proses dan serah terima.** Papan pesanan, pindai label, ubah status, rak, pelunasan.
 5. **Halaman lacak.**
 6. **Diskon, paket, dan feedback.** Potongan di nota, paket prabayar, pesan selesai, voucher, promo di halaman lacak.
 7. **Pemilik.** Ringkasan, laporan, pengeluaran, stok, harga, karyawan.
 8. **Uji di toko.** Jalankan berdampingan dengan nota kertas sampai angka tutup hari selalu cocok.
+9. **Fase 2: banyak cabang, pelanggan, paket, dan pengingat.** Keadaannya ada di `docs/progress-phase-2.md`.
 
 ## Kapan arsitektur ini perlu diubah
 
@@ -281,4 +342,4 @@ Satu aplikasi dan satu database tetap cukup sampai salah satu hal ini terjadi.
 | --- | --- |
 | WhatsApp dikirim otomatis | Tambah tabel antrean di PostgreSQL dan satu proses pengirim |
 | Foto kondisi cucian | Tambah penyimpanan berkas; database hanya menyimpan alamatnya |
-| Toko kedua | Tambah `shop_id` di pesanan, layanan, karyawan, dan nomor harian |
+| Laundry yang bergabung makin banyak | Aktifkan Row-Level Security PostgreSQL sebagai lapis keempat, dan pindahkan database ke server sendiri |
