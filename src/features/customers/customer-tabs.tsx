@@ -5,6 +5,7 @@ import { cn } from "@/shared/lib/cn";
 const TABS: { value: CustomerTab; label: string }[] = [
   { value: "all", label: "Semua" },
   { value: "package", label: "Punya paket" },
+  { value: "away", label: "Lama absen" },
 ];
 
 /** Links, so every list has its own address and the back button works. */

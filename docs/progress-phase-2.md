@@ -18,7 +18,7 @@ Diperbarui setiap kali satu bagian selesai. Pekerjaan ada di branch `phase-2`, s
 | D. Jam buka per hari | Perlu dilengkapi: aturannya ada, layar dan nota belum | Selesai |
 | E. Kelola pelanggan | Perlu dilengkapi | Selesai |
 | F. Paket prabayar | Perlu dilengkapi: jual dan pakai sudah ada, aturan kuota kurang belum | Selesai |
-| G. Ajak pelanggan kembali | Perlu dilengkapi | Belum |
+| G. Ajak pelanggan kembali | Perlu dilengkapi | Selesai |
 
 ## Keputusan
 

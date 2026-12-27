@@ -20,6 +20,10 @@ const toPromotion = (
 const rewardOf = (rule: { percentOff: number | null; amountOff: number | null }) =>
   rule.percentOff ? `${rule.percentOff}%` : formatRupiah(rule.amountOff ?? 0);
 
+/** A voucher comes from a feedback or from a reminder. */
+const voucherName = ({ feedbackId }: { feedbackId: string | null }) =>
+  feedbackId ? "Promo feedback" : "Promo pengingat";
+
 // --- Owner: managing what is on offer
 
 export async function getPromotionOverview(actor: ShopActor) {
@@ -67,7 +71,7 @@ export async function listBenefits(input: {
     ...vouchers.map((row) => ({
       kind: "voucher" as const,
       id: row.id,
-      label: `Promo feedback ${formatRupiah(row.amount)}`,
+      label: `${voucherName(row)} ${formatRupiah(row.amount)}`,
       detail: `Berlaku sampai ${until(row.expiresAt)}`,
       ...voucherDiscount(row.amount, input.lines),
     })),
@@ -110,10 +114,10 @@ export async function priceBenefit(
   if (benefit.kind === "voucher") {
     const row = await repository.findVoucher(executor, benefit.id);
     if (!row || row.customerId !== customerId || row.redeemedOrderId || row.expiresAt <= now)
-      throw gone("Promo feedback ini sudah dipakai atau kedaluwarsa.");
+      throw gone("Diskon ini sudah dipakai atau kedaluwarsa.");
     const { amount, blocked } = voucherDiscount(row.amount, lines);
     refuse(blocked);
-    return { input: benefit, label: "Promo feedback", discountAmount: amount };
+    return { input: benefit, label: voucherName(row), discountAmount: amount };
   }
   const row = await repository.findPromotion(executor, input.shopId, benefit.id);
   if (!row) throw gone("Diskon tidak ditemukan.");
@@ -136,10 +140,7 @@ export async function applyBenefit(
       now: new Date(),
     });
     if (!redeemed)
-      throw new AppError(
-        "RULE_VIOLATION",
-        "Promo feedback ini baru saja dipakai. Lepas dari nota.",
-      );
+      throw new AppError("RULE_VIOLATION", "Diskon ini baru saja dipakai. Lepas dari nota.");
   }
 }
 
@@ -150,16 +151,11 @@ export async function releaseBenefits(tx: Transaction, orderId: string) {
 
 export async function describeOrderBenefit(orderId: string) {
   const row = await repository.describeOrderBenefit(db(), orderId);
-  if (row?.voucherId) return "Promo feedback";
+  if (row?.voucherId) return voucherName(row);
   return row?.promotionName ?? null;
 }
 
 // --- Public tracking page
-
-export async function findOpenVoucher(customerId: string) {
-  const [row] = await repository.listVouchers(db(), customerId, new Date());
-  return row && { amount: row.amount, expiresAt: row.expiresAt };
-}
 
 export async function listPublicOffers(shopId: string, timeZone: string) {
   const today = dayOf(new Date(), timeZone);
@@ -176,7 +172,7 @@ export async function listPublicOffers(shopId: string, timeZone: string) {
   };
 }
 
-// --- Feedback module
+// --- Feedback and reminders
 
 /** The feedback discount is given once per registered number, whatever happened to it since. */
 export const hasReceivedVoucher = async (customerId: string) =>
@@ -187,7 +183,7 @@ export async function issueVoucher(
   input: {
     shopId: string;
     customerId: string;
-    feedbackId: string;
+    source: { feedbackId: string } | { reminderId: string };
     amount: number;
     validDays: number;
     timeZone: string;
@@ -197,7 +193,7 @@ export async function issueVoucher(
   await repository.insertVoucher(tx, {
     shopId: input.shopId,
     customerId: input.customerId,
-    feedbackId: input.feedbackId,
+    ...input.source,
     amount: input.amount,
     expiresAt: instantAt(addDays(today, input.validDays), "23:59", input.timeZone),
   });
@@ -205,3 +201,6 @@ export async function issueVoucher(
 
 export const findVoucherByFeedback = (feedbackId: string) =>
   repository.findVoucherByFeedback(db(), feedbackId);
+
+export const findVoucherByReminder = (reminderId: string, executor: Executor) =>
+  repository.findVoucherByReminder(executor, reminderId);

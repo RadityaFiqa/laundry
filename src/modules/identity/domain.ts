@@ -27,6 +27,7 @@ const PERMISSIONS = {
   "expenses:manage": ["owner"],
   "supplies:manage": ["owner"],
   "feedback:manage": ["owner"],
+  "reminders:manage": ["owner"],
   "employees:manage": ["owner"],
   "shops:manage": ["owner"],
 } as const satisfies Record<string, readonly EmployeeRole[]>;

@@ -9,6 +9,7 @@ export {
   getShopSettings,
   setOpeningHours,
   updateFeedbackSettings,
+  updateReminderSettings,
   updateShopMessages,
   updateShopProfile,
 } from "./service";

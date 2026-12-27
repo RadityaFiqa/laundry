@@ -4,8 +4,8 @@ export type { PricedLine } from "./domain";
 export {
   applyBenefit,
   describeOrderBenefit,
-  findOpenVoucher,
   findVoucherByFeedback,
+  findVoucherByReminder,
   getPromotionOverview,
   hasReceivedVoucher,
   issueVoucher,

@@ -95,9 +95,18 @@ export async function findVoucherByFeedback(db: Executor, feedbackId: string) {
   return row;
 }
 
+export async function findVoucherByReminder(db: Executor, reminderId: string) {
+  const [row] = await db.select().from(vouchers).where(eq(vouchers.reminderId, reminderId));
+  return row;
+}
+
 export async function describeOrderBenefit(db: Executor, orderId: string) {
   const [row] = await db
-    .select({ promotionName: promotions.name, voucherId: vouchers.id })
+    .select({
+      promotionName: promotions.name,
+      voucherId: vouchers.id,
+      feedbackId: vouchers.feedbackId,
+    })
     .from(orders)
     .leftJoin(promotions, eq(promotions.id, orders.promotionId))
     .leftJoin(vouchers, eq(vouchers.redeemedOrderId, orders.id))

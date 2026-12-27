@@ -76,6 +76,25 @@ export const feedbackSettingsInput = z
   );
 export type FeedbackSettingsInput = z.output<typeof feedbackSettingsInput>;
 
+const days = (max: number) => z.int("Isi jumlah hari.").min(1, "Isi jumlah hari.").max(max);
+
+export const reminderSettingsInput = z
+  .object({
+    inactiveAfterDays: days(1000),
+    reminderCooldownDays: days(365),
+    reminderVoucherEnabled: z.boolean(),
+    reminderVoucherAmount: z.int().min(1).max(10_000_000).nullable(),
+    reminderVoucherValidDays: z.int().min(1).max(365).nullable(),
+    reminderMessage: optionalText(700),
+  })
+  .refine(
+    (v) =>
+      !v.reminderVoucherEnabled ||
+      (v.reminderVoucherAmount !== null && v.reminderVoucherValidDays !== null),
+    "Isi nilai diskon dan masa berlakunya.",
+  );
+export type ReminderSettingsInput = z.output<typeof reminderSettingsInput>;
+
 export const shopSettingsSchema = z.object({
   name: z.string(),
   /** What customers read: "Bersih Jaya Pusat". */

@@ -12,6 +12,7 @@ import {
   type CreateShopInput,
   type FeedbackSettingsInput,
   type OpeningHours,
+  type ReminderSettingsInput,
   type ShopMessagesInput,
   type ShopProfileInput,
   type ShopSettings,
@@ -87,7 +88,11 @@ export async function getShopSettings(actor: ShopActor) {
   return getShop(actor.shopId);
 }
 
-async function save(actor: ShopActor, values: Parameters<typeof repository.update>[2]) {
+async function save(
+  actor: ShopActor,
+  values: Parameters<typeof repository.update>[2],
+  action: "shop_updated" | "reminder_settings_changed" = "shop_updated",
+) {
   authorize(actor, "shops:manage");
   await inTransaction(actor.id, async (tx) => {
     if (
@@ -96,7 +101,7 @@ async function save(actor: ShopActor, values: Parameters<typeof repository.updat
     )
       throw new AppError("CONFLICT", "Cabang dengan nama ini sudah ada.");
     await repository.update(tx, actor.shopId, values);
-    await recordActivity(tx, actor, { action: "shop_updated", subjectId: actor.shopId });
+    await recordActivity(tx, actor, { action, subjectId: actor.shopId });
   });
 }
 
@@ -105,6 +110,11 @@ export const updateShopMessages = (actor: ShopActor, input: ShopMessagesInput) =
   save(actor, input);
 export const updateFeedbackSettings = (actor: ShopActor, input: FeedbackSettingsInput) =>
   save(actor, input);
+
+export async function updateReminderSettings(actor: ShopActor, input: ReminderSettingsInput) {
+  authorize(actor, "reminders:manage");
+  return save(actor, input, "reminder_settings_changed");
+}
 
 export function getOpeningHours(actor: ShopActor) {
   return repository.getHours(db(), actor.shopId);

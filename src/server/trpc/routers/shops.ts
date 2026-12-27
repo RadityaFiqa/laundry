@@ -6,6 +6,7 @@ import {
   getShopSettings,
   setOpeningHours,
   updateFeedbackSettings,
+  updateReminderSettings,
   updateShopMessages,
   updateShopProfile,
 } from "@/modules/shops";
@@ -13,6 +14,7 @@ import {
   createShopInput,
   feedbackSettingsInput,
   openingHoursSchema,
+  reminderSettingsInput,
   shopListSchema,
   shopMessagesInput,
   shopProfileInput,
@@ -44,6 +46,10 @@ export const shopsRouter = router({
   updateFeedback: shopProcedure
     .input(z.object({ feedback: feedbackSettingsInput }))
     .mutation(({ ctx, input }) => updateFeedbackSettings(ctx.actor, input.feedback)),
+
+  updateReminders: shopProcedure
+    .input(z.object({ reminders: reminderSettingsInput }))
+    .mutation(({ ctx, input }) => updateReminderSettings(ctx.actor, input.reminders)),
 
   hours: shopProcedure.query(({ ctx }) => getOpeningHours(ctx.actor)),
 

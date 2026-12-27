@@ -123,3 +123,39 @@ test.describe(() => {
     await expect(page.getByRole("link", { name: /Printer/ })).toBeVisible();
   });
 });
+
+test("sets the discount for reminders, and reminds a customer who stayed away", async ({
+  page,
+}) => {
+  await page.goto(at("/customers?show=away"));
+  await page.getByRole("link", { name: "Atur", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Atur pengingat" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /Sertakan diskon/ }).check();
+  await page.getByLabel("Nilai diskon").fill("10000");
+  await page.getByRole("button", { name: "Simpan" }).click();
+  await expect(page.getByText("Sudah disimpan.")).toBeVisible();
+  await page.goto(at("/customers"));
+  await page.getByRole("link", { name: "Lama absen" }).click();
+  await expect(page.getByText("Hasil pengingat bulan ini")).toBeVisible();
+  await page.getByRole("checkbox", { name: /Bu Wulan/ }).check();
+  await page.getByRole("button", { name: "Ingatkan 1 pelanggan" }).click();
+  await expect(page.getByText("1 dari 1")).toBeVisible();
+  await expect(page.getByText(/Ada diskon Rp10.000/)).toBeVisible();
+  await page.getByText("Tanpa promo", { exact: true }).click();
+  await expect(page.getByText(/Ada diskon Rp10.000/)).toHaveCount(0);
+  await page.getByText("Diskon Rp10.000", { exact: true }).click();
+  // The message opens in WhatsApp, nothing is sent by the app.
+  await page.evaluate(() => {
+    window.open = (url) => {
+      document.title = String(url);
+      return window;
+    };
+  });
+  await page.getByRole("button", { name: "Buka WhatsApp" }).click();
+  await expect(page.getByRole("heading", { name: "1 pengingat dibuka" })).toBeVisible();
+  const opened = decodeURIComponent(await page.title());
+  expect(opened).toContain("https://wa.me/62");
+  expect(opened).toContain("Balas STOP");
+  await page.getByRole("link", { name: "Kembali ke daftar" }).click();
+  await expect(page.getByRole("checkbox", { name: /Bu Wulan.*diingatkan.*Tunggu/ })).toBeDisabled();
+});

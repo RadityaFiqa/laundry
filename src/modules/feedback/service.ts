@@ -37,7 +37,7 @@ export async function submitFeedback({ code, ...input }: SubmitFeedbackInput) {
       await issueVoucher(tx, {
         shopId: order.shopId,
         customerId: order.customerId,
-        feedbackId: created.id,
+        source: { feedbackId: created.id },
         amount: shop.feedbackVoucherAmount,
         validDays: shop.feedbackVoucherValidDays,
         timeZone: shop.timeZone,

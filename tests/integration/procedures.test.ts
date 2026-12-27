@@ -184,6 +184,8 @@ it("never touches a foreign row through its id, from inside one's own branch", a
     ["customers.erase", { id: customerId }],
     ["customers.usablePackages", { id: customerId }],
     ["packages.owned", { id: held?.id }],
+    ["reminders.preview", { customerId }],
+    ["reminders.record", { id: crypto.randomUUID(), customerId, withDiscount: false, text: null }],
     [
       "catalog.update",
       { id: serviceId, name: "X", unit: "kg", price: 1, turnaroundDays: 1, isActive: true },

@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import {
   encryptSecret,
   hashPassword,
@@ -233,6 +234,55 @@ export async function seed(name = "LaundryKu", domain = "contoh.id") {
     promotion,
     orders: created,
   };
+}
+
+/** Gives Bu Wulan one order from long ago, so there is someone to remind. */
+export async function seedOldVisit({ shop, cashier, services }: Awaited<ReturnType<typeof seed>>) {
+  const at = new Date(Date.now() - 84 * 86_400_000);
+  const id = randomUUID();
+  const [customer] = await db()
+    .update(customers)
+    .set({ createdAt: at })
+    .where(and(eq(customers.shopId, shop.id), eq(customers.name, "Bu Wulan")))
+    .returning();
+  const [service] = services;
+  if (!customer || !service) throw new Error("Seed the shop first.");
+  const own = { shopId: shop.id, orderId: id };
+  await db()
+    .insert(orders)
+    .values({
+      id,
+      shopId: shop.id,
+      trackingCode: randomBytes(17).toString("base64url").slice(0, 22),
+      orderDate: dayOf(at, shop.timeZone),
+      dailyNumber: 1,
+      customerId: customer.id,
+      status: "completed",
+      receivedAt: at,
+      dueAt: at,
+      completedAt: at,
+      createdBy: cashier.id,
+    });
+  await db()
+    .insert(orderItems)
+    .values({
+      ...own,
+      serviceId: service.id,
+      itemName: service.name,
+      unit: "kg",
+      unitPrice: service.price,
+      quantity: "4.0",
+    });
+  await db()
+    .insert(payments)
+    .values({
+      ...own,
+      id: randomUUID(),
+      amount: service.price * 4,
+      method: "cash",
+      paidAt: at,
+      receivedBy: cashier.id,
+    });
 }
 
 export { closeDb };

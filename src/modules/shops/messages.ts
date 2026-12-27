@@ -8,7 +8,7 @@ export const DEFAULT_MESSAGES = {
   messageCompleted:
     "Halo {nama}, cucian nota {nota} sudah selesai dan sudah Anda terima. Terima kasih!\n\nBagaimana hasilnya? Isi feedback singkat di sini: {tautan}\n\n{promo}",
   reminderMessage:
-    "Halo {nama}, ini {toko}. Sudah lama Anda tidak mampir.\n\n{diskon}\n\nTidak ingin menerima pesan seperti ini? Balas STOP.",
+    "Halo {nama}, ini {toko}. Sudah lama Anda tidak mampir.\n\nAda diskon {nilai} untuk cucian berikutnya, berlaku sampai {tanggal}. Sebutkan nama Anda di kasir, diskonnya langsung muncul.\n\nTidak ingin menerima pesan seperti ini? Balas STOP.",
 };
 
 /** For an order that only sold a prepaid package. */

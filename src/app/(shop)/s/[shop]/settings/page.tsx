@@ -39,6 +39,15 @@ async function ownerItems(owner: ShopActor, path: (to: string) => string) {
           ? `Diskon ${formatRupiah(shop.feedbackVoucherAmount)}, berlaku ${shop.feedbackVoucherValidDays} hari`
           : "Tanpa diskon",
     },
+    {
+      href: path("/settings/reminders"),
+      title: "Pengingat",
+      detail: `Setelah ${shop.inactiveAfterDays} hari, ${
+        shop.reminderVoucherEnabled && shop.reminderVoucherAmount
+          ? `diskon ${formatRupiah(shop.reminderVoucherAmount)}`
+          : "tanpa diskon"
+      }`,
+    },
   ];
 }
 

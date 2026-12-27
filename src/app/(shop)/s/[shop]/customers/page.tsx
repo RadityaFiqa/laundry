@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import { CustomerList } from "@/features/customers/customer-list";
 import { CustomerTabs } from "@/features/customers/customer-tabs";
 import { PackageHolders } from "@/features/packages/package-holders";
+import { AwayList } from "@/features/reminders/away-list";
 import { BottomNav } from "@/features/shell/bottom-nav";
 import { ShopSwitcher } from "@/features/shell/shop-switcher";
 import { customerTabSchema } from "@/modules/customers/contract";
@@ -17,18 +18,20 @@ export default async function CustomersPage({
 }: PageProps<"/s/[shop]/customers">) {
   const { shop } = await params;
   const actor = await requirePageShop(shop, "customers:manage");
+  const isOwner = actor.role === "owner";
   const tab = customerTabSchema.catch("all").parse((await searchParams).show ?? "all");
   return (
     <Screen nav>
-      <ShopSwitcher
-        shop={shop}
-        name={actor.shopName}
-        section="customers"
-        isOwner={actor.role === "owner"}
-      />
+      <ShopSwitcher shop={shop} name={actor.shopName} section="customers" isOwner={isOwner} />
       <header className="flex items-center justify-between gap-3">
         <h1 className="font-bold text-2xl">Pelanggan</h1>
-        {tab === "package" ? (
+        {tab === "away" ? (
+          isOwner && (
+            <HeaderLink href={`/s/${shop}/settings/reminders`} icon={Settings}>
+              Atur
+            </HeaderLink>
+          )
+        ) : tab === "package" ? (
           <HeaderLink href={`/s/${shop}/customers/packages/new`} icon={Plus}>
             Jual paket
           </HeaderLink>
@@ -39,7 +42,23 @@ export default async function CustomersPage({
         )}
       </header>
       <CustomerTabs shop={shop} current={tab} />
-      {tab === "package" ? (
+      {tab === "away" ? (
+        <Hydrate
+          load={(client) => [
+            client.prefetchInfiniteQuery(
+              trpc.reminders.away.infiniteQueryOptions(
+                { shop, days: null },
+                { getNextPageParam: (page) => page.nextCursor },
+              ),
+            ),
+            ...(isOwner
+              ? [client.prefetchQuery(trpc.reminders.results.queryOptions({ shop }))]
+              : []),
+          ]}
+        >
+          <AwayList isOwner={isOwner} />
+        </Hydrate>
+      ) : tab === "package" ? (
         <Hydrate
           load={(client) => [client.prefetchQuery(trpc.packages.holders.queryOptions({ shop }))]}
         >
