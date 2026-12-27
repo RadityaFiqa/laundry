@@ -4,7 +4,8 @@ import { Banknote, Calendar, Percent, Scale, Tag } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { Service } from "@/modules/catalog/contract";
-import type { Package, Promotion } from "@/modules/promotions/contract";
+import type { Package } from "@/modules/packages/contract";
+import type { Promotion } from "@/modules/promotions/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import type { Day } from "@/shared/lib/dates";
@@ -31,6 +32,7 @@ function useSaved() {
   const queryClient = useQueryClient();
   return () => {
     queryClient.invalidateQueries({ queryKey: trpc.promotions.pathKey() });
+    queryClient.invalidateQueries({ queryKey: trpc.packages.pathKey() });
     router.replace(path("/promotions"));
   };
 }
@@ -207,7 +209,7 @@ function PackageForm({ current, services }: { current?: Package; services: Servi
   const { shop } = useShop();
   const trpc = useTRPC();
   const onSuccess = useSaved();
-  const save = useMutation(trpc.promotions.savePackage.mutationOptions({ onSuccess }));
+  const save = useMutation(trpc.packages.save.mutationOptions({ onSuccess }));
   const [form, setForm] = useState({
     name: current?.name ?? "",
     serviceId: current?.serviceId ?? services[0]?.id ?? "",

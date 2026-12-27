@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { orderStatusSchema } from "@/modules/orders/contract";
-import { packagePurchaseSchema } from "@/modules/promotions/contract";
+import { ownedPackageSchema } from "@/modules/packages/contract";
 import { phoneSchema } from "@/shared/lib/phone-schema";
 
 const notes = z
@@ -92,6 +92,6 @@ export const customerDetailSchema = customerSchema.extend({
   since: z.iso.date(),
   /** Everything this customer paid. */
   totalPaid: z.int(),
-  packages: z.array(packagePurchaseSchema),
+  packages: z.array(ownedPackageSchema),
   recentOrders: z.array(recentOrderSchema),
 });

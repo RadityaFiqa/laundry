@@ -16,6 +16,8 @@ const draftSchema = z.object({
   benefit: benefitInput.nullable(),
   /** The cashier picked or removed one, so nothing is filled in for them any more. */
   benefitChosen: z.boolean().default(false),
+  /** Off when the customer keeps their kilos for later. */
+  usePackages: z.boolean().default(true),
   dueOn: z.string().nullable(),
   bagCount: z.int().min(1),
   notes: z.string(),
@@ -43,6 +45,7 @@ const emptyDraft = (): Draft => ({
   items: [],
   benefit: null,
   benefitChosen: false,
+  usePackages: true,
   dueOn: null,
   bagCount: 1,
   notes: "",
@@ -55,10 +58,13 @@ export const clearDraft = (shop: string) => storeOf(shop).write(null);
 export const updateDraft = (shop: string, changes: Partial<Draft>) =>
   storeOf(shop).write({ ...(storeOf(shop).read() ?? emptyDraft()), ...changes });
 
+/** Discounts depend on what is left to pay, so they are chosen again when that changes. */
+const NO_BENEFIT = { benefit: null, benefitChosen: false };
+
 /** Discounts and packages belong to one customer, so another customer starts without them. */
 export function chooseCustomer(shop: string, customer: NonNullable<Draft["customer"]>) {
   const isSame = storeOf(shop).read()?.customer?.id === customer.id;
-  updateDraft(shop, { customer, ...(isSame ? {} : { benefit: null, benefitChosen: false }) });
+  updateDraft(shop, { customer, ...(isSame ? {} : { ...NO_BENEFIT, usePackages: true }) });
 }
 
 /** Zero removes the line. A benefit is chosen again when the contents change. */
@@ -69,9 +75,28 @@ export function setItem(shop: string, item: DraftItem) {
     index < 0 ? [...items, item] : items.map((row, position) => (position === index ? item : row));
   updateDraft(shop, {
     items: next.filter((row) => row.quantity > 0),
-    benefit: null,
-    benefitChosen: false,
+    ...NO_BENEFIT,
     dueOn: null,
+  });
+}
+
+/**
+ * How to pay for weight that packages may cover: with a new package, at the normal price, or
+ * without packages at all. `offers` are the packages that could be sold for it.
+ */
+export function payWeight(
+  shop: string,
+  offers: string[],
+  choice: { packageId: string } | "normal" | "without",
+) {
+  const items = (storeOf(shop).read()?.items ?? []).filter((row) => !offers.includes(row.id));
+  updateDraft(shop, {
+    items:
+      typeof choice === "string"
+        ? items
+        : [...items, { kind: "package", id: choice.packageId, quantity: 1 }],
+    usePackages: choice !== "without",
+    ...NO_BENEFIT,
   });
 }
 
@@ -96,4 +121,5 @@ export const draftToQuote = (draft: Draft) => ({
   // Safe: packages are only ever added in whole numbers, and the server checks again.
   items: draft.items,
   benefit: draft.benefit,
+  usePackages: draft.usePackages,
 });

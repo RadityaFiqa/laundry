@@ -121,6 +121,16 @@ export const listItems = (db: Executor, orderIds: string[]) =>
     .where(inArray(orderItems.orderId, orderIds))
     .orderBy(asc(orderItems.unit), asc(orderItems.itemName));
 
+/** What was ordered, by the ids the phone sent. */
+export const listItemQuantities = (db: Executor, orderId: string) =>
+  db
+    .select({
+      id: sql<string>`coalesce(${orderItems.serviceId}, ${orderItems.packageId})`,
+      quantity: orderItems.quantity,
+    })
+    .from(orderItems)
+    .where(eq(orderItems.orderId, orderId));
+
 export async function findReadyTimes(db: Executor, orderIds: string[]) {
   const rows = await db
     .select({ orderId: orderStatusEvents.orderId, at: max(orderStatusEvents.occurredAt) })

@@ -5,7 +5,7 @@ import { ItemRows } from "@/features/orders/item-rows";
 import { errorMessage } from "@/shared/api/errors";
 import { formatClock } from "@/shared/lib/clock";
 import { addDays, type Day, weekdayOf } from "@/shared/lib/dates";
-import { formatDay, formatRupiah } from "@/shared/lib/format";
+import { formatDay, formatQuantity, formatRupiah } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
 import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
@@ -16,6 +16,7 @@ import { ActionBar, Card } from "@/shared/ui/screen";
 import { Segmented } from "@/shared/ui/segmented";
 import { BenefitPicker } from "./benefit-picker";
 import { updateDraft, useDraft } from "./draft";
+import { PackagePlanCard } from "./package-plan";
 import { useSaveOrder } from "./save-order";
 import { useQuote } from "./use-quote";
 
@@ -88,9 +89,49 @@ export function ReviewOrder() {
           {formatPhone(draft.customer.whatsapp)}
         </p>
       </Card>
+      {data.packages.map((plan) => (
+        <PackagePlanCard
+          key={plan.serviceId}
+          plan={plan}
+          draft={draft}
+          line={data.items.find((item) => item.name === plan.serviceName)}
+        />
+      ))}
       <Card flush>
         <ItemRows items={data.items} />
       </Card>
+      {(data.packageCovered > 0 || data.benefit) && (
+        <Card className="flex flex-col gap-1.5">
+          <AmountRow label="Jumlah" muted>
+            {formatRupiah(data.subtotal)}
+          </AmountRow>
+          {data.packages
+            .filter((plan) => plan.covered > 0)
+            .map((plan) => (
+              <AmountRow
+                key={plan.serviceId}
+                muted
+                label={`Dibayar paket, ${formatQuantity(plan.used, "kg")}`}
+              >
+                <span className="text-status-completed-text">-{formatRupiah(plan.covered)}</span>
+              </AmountRow>
+            ))}
+          {data.packages
+            .filter((plan) => plan.shortage && plan.used > 0)
+            .map((plan) => (
+              <AmountRow key={plan.serviceId} muted label="Kuota setelah nota ini">
+                {plan.after > 0 ? formatQuantity(plan.after, "kg") : "0 kg, paket habis"}
+              </AmountRow>
+            ))}
+          {data.benefit && (
+            <AmountRow label={data.benefit.label} muted>
+              <span className="text-status-completed-text">
+                -{formatRupiah(data.benefit.amount)}
+              </span>
+            </AmountRow>
+          )}
+        </Card>
+      )}
       {data.hasLaundry && (
         <>
           <div className="flex flex-col gap-1.5">
@@ -177,21 +218,11 @@ export function ReviewOrder() {
       />
       <FormError message={errorMessage(error ?? quote.error)} />
       <ActionBar>
-        {data.benefit && (
-          <div className="flex flex-col gap-1">
-            <AmountRow label="Subtotal" muted>
-              {formatRupiah(data.subtotal)}
-            </AmountRow>
-            <AmountRow label={data.benefit.label} muted>
-              -{formatRupiah(data.benefit.amount)}
-            </AmountRow>
-          </div>
-        )}
-        <AmountRow label="Total" size="large">
+        <AmountRow label="Yang dibayar" size="large">
           {formatRupiah(data.total)}
         </AmountRow>
         {data.total === 0 ? (
-          <Button disabled={isBusy || !fresh} onClick={() => save(draft, 0, null)}>
+          <Button disabled={isBusy || !fresh} onClick={() => save(draft, data, null)}>
             Simpan nota
           </Button>
         ) : (
@@ -201,7 +232,7 @@ export function ReviewOrder() {
                 variant="secondary"
                 className="shrink-0"
                 disabled={isBusy || !fresh}
-                onClick={() => save(draft, data.total, null)}
+                onClick={() => save(draft, data, null)}
               >
                 Bayar nanti
               </Button>

@@ -1,13 +1,14 @@
 import { MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PACKAGE_STATE_LABEL } from "@/features/packages/labels";
+import { Quota } from "@/features/packages/quota";
 import { HEADLINE, NOW, POSE } from "@/features/tracking/labels";
 import { TrackingFrame } from "@/features/tracking/tracking-frame";
 import { getFeedbackPage } from "@/modules/feedback";
 import { getTracking, type Tracking } from "@/modules/orders";
-import { listOwnedPackages, listPublicOffers } from "@/modules/promotions";
+import { listPublicOffers } from "@/modules/promotions";
 import { cn } from "@/shared/lib/cn";
-import { dayOf } from "@/shared/lib/dates";
 import {
   formatDateTime,
   formatLongDate,
@@ -20,6 +21,7 @@ import { AmountRow } from "@/shared/ui/amount-row";
 import { ButtonLink } from "@/shared/ui/button";
 import { Mascot } from "@/shared/ui/mascot";
 import { Card } from "@/shared/ui/screen";
+import { StatusChip } from "@/shared/ui/status-chip";
 import { Timeline } from "@/shared/ui/timeline";
 
 const STEPS = ["received", "processing", "ready", "completed"] as const;
@@ -52,11 +54,11 @@ export default async function TrackingPage({ params }: PageProps<"/t/[code]">) {
   const { code } = await params;
   const tracking = await getTracking(code);
   if (!tracking) notFound();
-  const [offers, owned, feedback] = await Promise.all([
+  const [offers, feedback] = await Promise.all([
     listPublicOffers(tracking.shopId, tracking.timeZone),
-    listOwnedPackages(tracking.customerId),
     getFeedbackPage(code),
   ]);
+  const usesPackage = tracking.packages.some((owned) => owned.usedHere > 0);
   const ready = tracking.stage === "ready";
   const asksFeedback = feedback?.canReceive && !feedback.sent;
   const current = STEPS.indexOf(tracking.stage);
@@ -99,6 +101,21 @@ export default async function TrackingPage({ params }: PageProps<"/t/[code]">) {
           />
         </Card>
       )}
+      {tracking.packages.map((owned) => (
+        <Card key={owned.id} className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold text-[15px]">{owned.name} Anda</h2>
+            <StatusChip tone={owned.state === "active" ? "processing" : "received"}>
+              {PACKAGE_STATE_LABEL[owned.state]}
+            </StatusChip>
+          </div>
+          <Quota remaining={owned.remaining} quantity={owned.quantity} />
+          <p className="font-medium text-[13px] text-text-muted">
+            {owned.usedHere > 0 && `Nota ini memakai ${formatQuantity(owned.usedHere, "kg")}. `}
+            Berlaku sampai {formatLongDate(owned.expiresOn)}.
+          </p>
+        </Card>
+      ))}
       <Card className="flex flex-col gap-1.5">
         <p className="border-border border-b pb-2 font-medium text-[13px] text-text-muted">
           {tracking.items
@@ -109,7 +126,7 @@ export default async function TrackingPage({ params }: PageProps<"/t/[code]">) {
             )
             .join(", ")}
         </p>
-        <AmountRow muted label="Total">
+        <AmountRow muted label={usesPackage ? "Yang dibayar" : "Total"}>
           {formatRupiah(tracking.total)}
         </AmountRow>
         {tracking.paid > 0 && tracking.balanceDue > 0 && (
@@ -137,21 +154,6 @@ export default async function TrackingPage({ params }: PageProps<"/t/[code]">) {
         <MessageCircle aria-hidden size={20} />
         Chat laundry
       </ButtonLink>
-      {owned.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold text-[15px]">Paket Anda</h2>
-          {owned.map((item) => (
-            <Card key={item.id}>
-              <AmountRow
-                label={item.name}
-                detail={`Berlaku sampai ${formatLongDate(dayOf(item.expiresAt, tracking.timeZone))}`}
-              >
-                Sisa {formatQuantity(item.remaining, "kg")}
-              </AmountRow>
-            </Card>
-          ))}
-        </section>
-      )}
       {offers.promotions.length + offers.packages.length > 0 && (
         <section className="flex flex-col gap-1">
           <div className="flex items-center justify-between">

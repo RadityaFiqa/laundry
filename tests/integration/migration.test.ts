@@ -108,6 +108,8 @@ it("turns the shop into a laundry with one branch that simply goes on", async ()
     customerId: "00000000-0000-4000-8000-000000000011",
     items: [{ kind: "service", id: "00000000-0000-4000-8000-000000000021", quantity: 2 }],
     benefit: { kind: "voucher", id: rows[0]?.id ?? "" },
+    usePackages: false,
+    expectedQuota: 0,
     dueOn: null,
     bagCount: 1,
     notes: null,

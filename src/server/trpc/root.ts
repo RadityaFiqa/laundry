@@ -6,6 +6,7 @@ import { employeesRouter } from "./routers/employees";
 import { expensesRouter } from "./routers/expenses";
 import { feedbackRouter } from "./routers/feedback";
 import { ordersRouter } from "./routers/orders";
+import { packagesRouter } from "./routers/packages";
 import { paymentsRouter } from "./routers/payments";
 import { promotionsRouter } from "./routers/promotions";
 import { reportsRouter } from "./routers/reports";
@@ -22,6 +23,7 @@ export const appRouter = router({
   reports: reportsRouter,
   supplies: suppliesRouter,
   orders: ordersRouter,
+  packages: packagesRouter,
   payments: paymentsRouter,
   promotions: promotionsRouter,
   shops: shopsRouter,

@@ -14,6 +14,7 @@ export const receiptOf = (order: OrderDetail) => {
     dueAt: order.hasLaundry ? new Date(order.dueAt) : null,
     timeZone: order.timeZone,
     items: order.items,
+    packageUse: order.packageUse,
     benefit: order.benefit,
     total: order.total,
     payments: valid.map((payment, index) => ({

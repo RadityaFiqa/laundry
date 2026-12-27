@@ -11,6 +11,13 @@ export async function findServices(shopId: string, executor: Executor = db()): P
   return rows.map((row) => ({ ...row, unit: serviceUnitSchema.parse(row.unit) }));
 }
 
+/** For modules that attach something to a service. Refuses services of other branches. */
+export async function requireService(tx: Executor, shopId: string, id: string) {
+  const service = (await findServices(shopId, tx)).find((row) => row.id === id);
+  if (!service) throw new AppError("NOT_FOUND", "Layanan tidak ditemukan.");
+  return service;
+}
+
 export async function listServices(actor: ShopActor) {
   authorize(actor, "orders:read");
   return findServices(actor.shopId);

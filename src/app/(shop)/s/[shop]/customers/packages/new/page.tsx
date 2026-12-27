@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SellPackage } from "@/features/customers/sell-package";
+import { SellPackage } from "@/features/packages/sell-package";
 import { requirePageShop } from "@/server/http/session";
 import { Screen, ScreenHeader } from "@/shared/ui/screen";
 
@@ -13,8 +13,10 @@ export default async function NewPackageSalePage({
   return (
     <Screen>
       <ScreenHeader
-        title="Tambah pelanggan paket"
-        back={customerId ? `/s/${shop}/customers/${customerId}` : `/s/${shop}/customers`}
+        title="Jual paket"
+        back={
+          customerId ? `/s/${shop}/customers/${customerId}` : `/s/${shop}/customers?show=package`
+        }
       />
       <SellPackage customerId={customerId} />
     </Screen>

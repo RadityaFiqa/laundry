@@ -24,7 +24,7 @@ export function PayOrder() {
       allowDeposit={!sellsPackage}
       isBusy={isBusy}
       error={error}
-      onPay={(payment) => save(draft, total, payment)}
+      onPay={(payment) => save(draft, quote.data, payment)}
     />
   );
 }

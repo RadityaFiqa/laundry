@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { User } from "lucide-react";
+import { Package, User } from "lucide-react";
 import Link from "next/link";
 import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
@@ -8,6 +8,7 @@ import {
   formatNumber,
   formatQuantity,
   formatRupiah,
+  formatShortDate,
   lineTotal,
   unitLabel,
 } from "@/shared/lib/format";
@@ -18,6 +19,7 @@ import { ConfirmButton } from "@/shared/ui/confirm-button";
 import { LoadState } from "@/shared/ui/feedback";
 import { ActionBar, Card } from "@/shared/ui/screen";
 import { clearDraft, useDraft } from "./draft";
+import { useQuote } from "./use-quote";
 
 type Tile = {
   id: string;
@@ -67,8 +69,16 @@ export function NewOrder() {
   const { shop, path } = useShop();
   const trpc = useTRPC();
   const services = useQuery(trpc.catalog.services.queryOptions({ shop }));
-  const packages = useQuery(trpc.promotions.packagesForSale.queryOptions({ shop }));
+  const packages = useQuery(trpc.packages.forSale.queryOptions({ shop }));
   const draft = useDraft();
+  const quote = useQuote(draft);
+  const customerId = draft?.customer?.id ?? "";
+  const owned = useQuery(
+    trpc.customers.usablePackages.queryOptions(
+      { shop, id: customerId },
+      { enabled: customerId !== "" },
+    ),
+  );
   if (!services.data) return <LoadState query={services} loading="Memuat layanan..." />;
   if (!packages.data) return <LoadState query={packages} loading="Memuat layanan..." />;
 
@@ -80,7 +90,10 @@ export function NewOrder() {
       id: service.id,
       kind: "service",
       name: service.name,
-      priceText: `${formatRupiah(service.price)} per ${unitLabel(service.unit)}`,
+      priceText:
+        draft?.usePackages && owned.data?.some((item) => item.serviceId === service.id)
+          ? "Pakai paket"
+          : `${formatRupiah(service.price)} per ${unitLabel(service.unit)}`,
       quantity,
       quantityText: service.unit === "kg" ? formatQuantity(quantity, "kg") : formatNumber(quantity),
     };
@@ -97,17 +110,22 @@ export function NewOrder() {
   );
   const prices = new Map([...active, ...packages.data].map((item) => [item.id, item.price]));
   const chosen = (draft?.items ?? []).filter((item) => prices.has(item.id));
-  // Shown while choosing. The amount to pay always comes from the server, on the next screen.
-  const total = chosen.reduce(
-    (sum, item) => sum + lineTotal(prices.get(item.id) ?? 0, item.quantity),
+  // The server knows the packages. Until it answers, the sum of the prices is shown.
+  const priced = customerId && chosen.length > 0 && !quote.isPlaceholderData ? quote.data : null;
+  const byPackage = priced?.packages.reduce((sum, plan) => sum + plan.used * 10, 0) ?? 0;
+  const sum = chosen.reduce(
+    (total, item) => total + lineTotal(prices.get(item.id) ?? 0, item.quantity),
     0,
   );
   const customer = draft?.customer;
 
   return (
     <>
-      <Card>
-        <Link href={path("/orders/new/customer")} className="flex min-h-12 items-center gap-3">
+      <Card flush className="overflow-hidden">
+        <Link
+          href={path("/orders/new/customer")}
+          className="flex min-h-[72px] items-center gap-3 py-3"
+        >
           <User aria-hidden size={20} className="shrink-0" />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold text-[15px]">
@@ -121,6 +139,21 @@ export function NewOrder() {
             {customer ? "Ganti" : "Pilih"}
           </span>
         </Link>
+        {customer &&
+          owned.data?.map((item) => (
+            <p
+              key={item.id}
+              className="-mx-3.5 flex min-h-11 items-center gap-2.5 border-border border-t bg-surface-blue px-3.5 py-2"
+            >
+              <Package aria-hidden size={20} className="shrink-0 text-primary" />
+              <span className="min-w-0 flex-1 font-semibold text-[15px]">
+                {item.name}, sisa {formatQuantity(item.remaining, "kg")}
+              </span>
+              <span className="shrink-0 font-medium text-[13px]">
+                sampai {formatShortDate(item.expiresOn)}
+              </span>
+            </p>
+          ))}
       </Card>
       {active.length === 0 && (
         <p className="text-[15px]">Belum ada layanan. Pemilik menambahkannya di Pengaturan.</p>
@@ -141,8 +174,17 @@ export function NewOrder() {
       )}
       <ActionBar>
         <div className="flex items-center justify-between gap-3">
-          <p className="font-medium text-[13px] text-text-muted">{chosen.length} layanan</p>
-          <p className="font-bold text-[34px] tabular-nums leading-10">{formatRupiah(total)}</p>
+          <div className="font-medium text-[13px]">
+            <p className="text-text-muted">{chosen.length} layanan</p>
+            {byPackage > 0 && (
+              <p className="text-primary-pressed">
+                {formatQuantity(Math.round(byPackage) / 10, "kg")} dari paket
+              </p>
+            )}
+          </div>
+          <p className="font-bold text-[34px] tabular-nums leading-10">
+            {formatRupiah(priced ? priced.total : sum)}
+          </p>
         </div>
         {chosen.length === 0 ? (
           <Button disabled>Periksa nota</Button>

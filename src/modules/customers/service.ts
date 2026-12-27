@@ -1,6 +1,6 @@
 import "server-only";
 import { authorize, recordActivity, type ShopActor } from "@/modules/identity";
-import { listPurchases } from "@/modules/promotions";
+import { listCustomerPackages } from "@/modules/packages";
 import { getShop } from "@/modules/shops";
 import { db, type Executor, inTransaction } from "@/server/db/client";
 import { AppError } from "@/shared/lib/app-error";
@@ -64,7 +64,7 @@ export async function getCustomerDetail(actor: ShopActor, id: string) {
   const customer = await repository.findDetail(db(), actor.shopId, id);
   if (!customer) throw new AppError("NOT_FOUND", "Pelanggan tidak ditemukan.");
   const [packages, recent] = await Promise.all([
-    listPurchases(id),
+    listCustomerPackages(id, timeZone),
     repository.listRecentOrders(db(), id, RECENT_ORDERS),
   ]);
   const { createdAt, orderCount, totalPaid, ...rest } = customer;
@@ -111,6 +111,14 @@ export async function eraseCustomer(actor: ShopActor, id: string) {
     await repository.erase(tx, id, ERASED_NAME, now);
     await recordActivity(tx, actor, { action: "customer_erased", subjectId: id });
   });
+}
+
+/** The packages this customer can use now, shown as soon as they are chosen for an order. */
+export async function listUsablePackages(actor: ShopActor, id: string) {
+  authorize(actor, "orders:create");
+  await getCustomer(db(), actor.shopId, id);
+  const owned = await listCustomerPackages(id, actor.timeZone);
+  return owned.filter((item) => item.state === "active");
 }
 
 /** For other modules. Inside a transaction, `share` keeps the customer from being erased meanwhile. */

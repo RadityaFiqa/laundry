@@ -28,7 +28,9 @@ export type ReceiptData = {
   dueAt: Date | null;
   timeZone: string;
   items: ReceiptItem[];
-  /** The one discount or package used, if any. */
+  /** Kilos paid with a package, if any. */
+  packageUse?: { kilos: number; amount: number } | null;
+  /** The one discount used, if any. */
   benefit?: { label: string; amount: number } | null;
   total: number;
   payments: { label: string; amount: number }[];
@@ -129,6 +131,9 @@ export function buildReceipt(data: ReceiptData): PrintBlock[] {
     rule,
     ...data.items.flatMap((item) => row(describeItem(item), number(item.subtotal))),
     rule,
+    ...(data.packageUse
+      ? row(`Paket ${number(data.packageUse.kilos)} kg`, `-${number(data.packageUse.amount)}`)
+      : []),
     ...(data.benefit ? row(data.benefit.label, `-${number(data.benefit.amount)}`) : []),
     ...row("Total", number(data.total)),
     ...data.payments.flatMap(({ label, amount }) => row(label, number(amount))),

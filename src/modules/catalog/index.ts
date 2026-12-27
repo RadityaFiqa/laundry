@@ -1,3 +1,9 @@
 import "server-only";
 
-export { createService, findServices, listServices, updateService } from "./service";
+export {
+  createService,
+  findServices,
+  listServices,
+  requireService,
+  updateService,
+} from "./service";

@@ -8,7 +8,12 @@ import type { EmployeeRole } from "@/modules/identity/contract";
 import type { OrderDetail as Order } from "@/modules/orders/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
-import { formatDateTime, formatRelativeLower, formatRupiah } from "@/shared/lib/format";
+import {
+  formatDateTime,
+  formatQuantity,
+  formatRelativeLower,
+  formatRupiah,
+} from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
 import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
@@ -56,12 +61,21 @@ function Summary({ order, now }: { order: Order; now: number }) {
             {formatRupiah(item.subtotal)}
           </AmountRow>
         ))}
+        {order.packageUse && (
+          <AmountRow
+            muted
+            label={`Dibayar paket, ${formatQuantity(order.packageUse.kilos, "kg")}`}
+            detail={order.packageUse.label}
+          >
+            -{formatRupiah(order.packageUse.amount)}
+          </AmountRow>
+        )}
         {order.benefit && (
           <AmountRow muted label={order.benefit.label}>
             -{formatRupiah(order.benefit.amount)}
           </AmountRow>
         )}
-        {(order.items.length > 1 || order.benefit) && (
+        {(order.items.length > 1 || order.benefit || order.packageUse) && (
           <AmountRow label="Total">{formatRupiah(order.total)}</AmountRow>
         )}
         {order.balanceDue > 0 && order.paid > 0 && (

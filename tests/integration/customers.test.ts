@@ -59,30 +59,19 @@ it("sells a package as income of today, once, and keeps the quota", async () => 
   expect(list.items).toMatchObject([{ name: "Dewi", orderCount: 1, quota: 20 }]);
 
   // Using the quota is not income a second time.
-  const [owned] = (await getCustomerDetail(cashier, id)).packages;
   const used = await createOrder(
     cashier,
-    orderInput(data, {
-      customerId: id,
-      benefit: { kind: "package", id: owned?.id ?? "" },
-      expectedTotal: 0,
-    }),
+    orderInput(data, { customerId: id, expectedQuota: 20, expectedTotal: 0 }),
   );
   expect(await income()).toBe(before + 140_000);
-  expect((await getCustomerDetail(cashier, id)).packages).toMatchObject([
-    {
-      quantity: 20,
-      remaining: 17,
-      state: "active",
-      usages: [{ orderId: used.id, orderNumber: used.number, quantity: 3 }],
-    },
-  ]);
+  expect(await getCustomerDetail(cashier, id)).toMatchObject({
+    packages: [{ quantity: 20, remaining: 17, state: "active" }],
+    recentOrders: [{ id: used.id, packageKilos: 3, total: 0 }, { id: input.id }],
+  });
 
   // Cancelling both gives the money back and removes the quota.
   await cancelOrder(owner, used.id, "Salah");
-  expect((await getCustomerDetail(cashier, id)).packages).toMatchObject([
-    { remaining: 20, usages: [] },
-  ]);
+  expect((await getCustomerDetail(cashier, id)).packages).toMatchObject([{ remaining: 20 }]);
   await cancelOrder(owner, input.id, "Batal beli");
   expect((await getCustomerDetail(cashier, id)).packages).toEqual([]);
   expect((await listCustomers(cashier, { query: "Dewi", cursor: 0 })).items).toMatchObject([

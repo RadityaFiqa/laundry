@@ -13,7 +13,7 @@ export default async function NewOrderPage({ params }: PageProps<"/s/[shop]/orde
       <Hydrate
         load={(client) => [
           client.prefetchQuery(trpc.catalog.services.queryOptions({ shop })),
-          client.prefetchQuery(trpc.promotions.packagesForSale.queryOptions({ shop })),
+          client.prefetchQuery(trpc.packages.forSale.queryOptions({ shop })),
         ]}
       >
         <NewOrder />

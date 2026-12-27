@@ -6,6 +6,7 @@ export {
   getCustomer,
   getCustomerDetail,
   listCustomers,
+  listUsablePackages,
   searchCustomers,
   updateCustomer,
 } from "./service";

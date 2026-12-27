@@ -4,6 +4,7 @@ import {
   eraseCustomer,
   getCustomerDetail,
   listCustomers,
+  listUsablePackages,
   searchCustomers,
   updateCustomer,
 } from "@/modules/customers";
@@ -16,6 +17,7 @@ import {
   listCustomersInput,
   updateCustomerInput,
 } from "@/modules/customers/contract";
+import { ownedPackageSchema } from "@/modules/packages/contract";
 import { router, shopProcedure } from "../init";
 
 export const customersRouter = router({
@@ -38,6 +40,11 @@ export const customersRouter = router({
     .input(updateCustomerInput)
     .output(customerSchema)
     .mutation(({ ctx, input: { shop: _shop, ...input } }) => updateCustomer(ctx.actor, input)),
+
+  usablePackages: shopProcedure
+    .input(z.object({ id: z.uuid() }))
+    .output(z.array(ownedPackageSchema))
+    .query(({ ctx, input }) => listUsablePackages(ctx.actor, input.id)),
 
   erase: shopProcedure
     .input(z.object({ id: z.uuid() }))

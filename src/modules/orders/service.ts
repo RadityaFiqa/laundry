@@ -10,16 +10,22 @@ import {
   type ShopActor,
 } from "@/modules/identity";
 import {
+  assertSoldPackagesUnused,
+  findPackages,
+  listOrderPackages,
+  listOrderUsages,
+  planOrderPackages,
+  storePackages,
+} from "@/modules/packages";
+import {
   getBalance,
   listOrderPayments,
   recordPayment,
   voidOrderPayments,
 } from "@/modules/payments";
 import {
-  activatePackages,
   applyBenefit,
   describeOrderBenefit,
-  findPackages,
   hasReceivedVoucher,
   listBenefits,
   type PricedLine,
@@ -39,7 +45,7 @@ import { db, type Executor, inTransaction } from "@/server/db/client";
 import { env } from "@/server/env";
 import { AppError } from "@/shared/lib/app-error";
 import { dayOf } from "@/shared/lib/dates";
-import { formatDateTime, formatRupiah, lineTotal } from "@/shared/lib/format";
+import { formatDateTime, formatQuantity, formatRupiah, lineTotal } from "@/shared/lib/format";
 import { formatOrderNumber } from "@/shared/lib/order-number";
 import type {
   ChangeStatusesInput,
@@ -120,30 +126,32 @@ export async function quoteOrder(actor: ShopActor, input: QuoteInput): Promise<Q
     getCustomer(db(), shopId, input.customerId),
   ]);
   const now = new Date();
-  const { customerId } = input;
+  const { customerId, benefit } = input;
+  const plan = await planOrderPackages(db(), {
+    shopId,
+    customerId,
+    lines,
+    timeZone,
+    enabled: input.usePackages,
+    lock: false,
+  });
+  const unpaid = plan.unpaid(lines);
   const [{ openingHours }, options, priced] = await Promise.all([
     getShop(shopId),
-    listBenefits({ shopId, customerId, lines, timeZone }),
-    input.benefit
-      ? priceBenefit(db(), {
-          shopId,
-          customerId,
-          benefit: input.benefit,
-          lines,
-          timeZone,
-          lock: false,
-        })
-      : null,
+    listBenefits({ shopId, customerId, lines: unpaid, timeZone }),
+    benefit ? priceBenefit(db(), { shopId, customerId, benefit, lines: unpaid, timeZone }) : null,
   ]);
   const subtotal = sum(lines.map((line) => line.subtotal));
-  const amount = priced ? priced.discountAmount + priced.packageCovered : 0;
   const longestDays = longestOf(lines);
   return {
     timeZone,
     items: lines,
     subtotal,
-    benefit: priced && { label: priced.label, amount },
-    total: subtotal - amount,
+    packages: plan.details,
+    quota: plan.quota,
+    packageCovered: plan.covered,
+    benefit: priced && { label: priced.label, amount: priced.discountAmount },
+    total: subtotal - plan.covered - (priced?.discountAmount ?? 0),
     today: dayOf(now, timeZone),
     suggestedDueOn: suggestReady(now, longestDays, openingHours, timeZone).date,
     readyTimes: readyTimes(openingHours),
@@ -161,7 +169,14 @@ export async function createOrder(actor: ShopActor, input: CreateOrderInput) {
     await repository.lockNewId(tx, input.id);
     const stored = await repository.findDetail(tx, shopId, input.id);
     if (stored) {
-      if (stored.total === input.expectedTotal) return;
+      const items = await repository.listItemQuantities(tx, input.id);
+      const isSame =
+        stored.total === input.expectedTotal &&
+        items.length === input.items.length &&
+        input.items.every(({ id, quantity }) =>
+          items.some((item) => item.id === id && Number(item.quantity) === quantity),
+        );
+      if (isSame) return;
       // Saved earlier while the connection dropped, and changed on the phone since.
       throw new AppError(
         "CONFLICT",
@@ -173,19 +188,30 @@ export async function createOrder(actor: ShopActor, input: CreateOrderInput) {
     const orderDate = dayOf(now, timeZone);
     const customer = await getCustomer(tx, shopId, input.customerId, true);
     const lines = await priceItems(tx, shopId, input.items);
+    const plan = await planOrderPackages(tx, {
+      shopId,
+      customerId: customer.id,
+      lines,
+      timeZone,
+      enabled: input.usePackages,
+      lock: true,
+    });
+    if (plan.quota !== input.expectedQuota)
+      throw new AppError(
+        "CONFLICT",
+        `Sisa kuota baru saja berubah menjadi ${formatQuantity(plan.quota, "kg")}. Periksa nota lagi.`,
+      );
     const benefit = input.benefit
       ? await priceBenefit(tx, {
           shopId,
           customerId: customer.id,
           benefit: input.benefit,
-          lines,
+          lines: plan.unpaid(lines),
           timeZone,
-          lock: true,
         })
       : null;
     const total =
-      sum(lines.map((line) => line.subtotal)) -
-      (benefit ? benefit.discountAmount + benefit.packageCovered : 0);
+      sum(lines.map((line) => line.subtotal)) - plan.covered - (benefit?.discountAmount ?? 0);
     if (total !== input.expectedTotal)
       throw new AppError(
         "CONFLICT",
@@ -229,12 +255,13 @@ export async function createOrder(actor: ShopActor, input: CreateOrderInput) {
         quantity: String(line.quantity),
       })),
     );
-    if (benefit)
-      await applyBenefit(tx, { shopId, benefit, customerId: customer.id, orderId: input.id });
-    await activatePackages(tx, {
+    if (benefit) await applyBenefit(tx, { benefit, customerId: customer.id, orderId: input.id });
+    await storePackages(tx, {
       shopId,
       customerId: customer.id,
+      orderId: input.id,
       timeZone,
+      plan,
       items: saved.flatMap(({ id, packageId, quantity }) =>
         packageId ? [{ orderItemId: id, packageId, count: Number(quantity) }] : [],
       ),
@@ -294,19 +321,21 @@ export async function getOrder(actor: ShopActor, id: string): Promise<OrderDetai
   authorize(actor, "orders:read");
   const row = await repository.findDetail(db(), actor.shopId, id);
   if (!row) throw new AppError("NOT_FOUND", "Pesanan tidak ditemukan.");
-  const [shop, [card], items, events, payments, benefitLabel, rewarded] = await Promise.all([
-    getShop(actor.shopId),
-    toCards([row]),
-    repository.listItems(db(), [id]),
-    repository.listEvents(db(), id),
-    listOrderPayments(id),
-    describeOrderBenefit(id),
-    hasReceivedVoucher(row.customerId),
-  ]);
+  const [shop, [card], items, events, payments, benefitLabel, usages, rewarded] = await Promise.all(
+    [
+      getShop(actor.shopId),
+      toCards([row]),
+      repository.listItems(db(), [id]),
+      repository.listEvents(db(), id),
+      listOrderPayments(id),
+      describeOrderBenefit(id),
+      listOrderUsages(id),
+      hasReceivedVoucher(row.customerId),
+    ],
+  );
   const hasLaundry = items.some((item) => item.unit !== "package");
   if (!card) throw new Error("Order card is missing");
   const trackingUrl = `${env().APP_ORIGIN}/t/${row.trackingCode}`;
-  const benefitAmount = (row.discountAmount ?? 0) + (row.packageCovered ?? 0);
   const message = (template: string, link: string) =>
     fillMessage(template, {
       customerName: row.customerName,
@@ -339,7 +368,17 @@ export async function getOrder(actor: ShopActor, id: string): Promise<OrderDetai
       subtotal: item.subtotal ?? 0,
     })),
     subtotal: row.subtotal ?? 0,
-    benefit: benefitAmount > 0 ? { label: benefitLabel ?? "Diskon", amount: benefitAmount } : null,
+    packageUse:
+      usages.length > 0
+        ? {
+            label: [...new Set(usages.map((usage) => usage.name))].join(", "),
+            kilos: sum(usages.map((usage) => Math.round(usage.quantity * 10))) / 10,
+            amount: row.packageCovered ?? 0,
+          }
+        : null,
+    benefit: row.discountAmount
+      ? { label: benefitLabel ?? "Diskon", amount: row.discountAmount }
+      : null,
     payments: payments.map(({ voidedAt, voidReason, paidAt, ...payment }) => ({
       ...payment,
       paidAt: paidAt.toISOString(),
@@ -479,6 +518,7 @@ export async function cancelOrder(actor: ShopActor, id: string, reason: string) 
   await inTransaction(actor.id, async (tx) => {
     const order = await lockOrder(tx, actor.shopId, id);
     if (order.cancelledAt) return;
+    await assertSoldPackagesUnused(tx, id);
     await releaseBenefits(tx, id);
     await voidOrderPayments(tx, id, {
       voidedBy: actor.id,
@@ -504,8 +544,9 @@ export async function findTrackedOrder(code: string, executor: Executor = db()) 
 export async function getTracking(code: string) {
   const row = await findTrackedOrder(code);
   if (!row) return null;
-  const [shop, items, events] = await Promise.all([
-    getShop(row.shopId),
+  const shop = await getShop(row.shopId);
+  const [packages, items, events] = await Promise.all([
+    listOrderPackages({ orderId: row.id, customerId: row.customerId, timeZone: shop.timeZone }),
     repository.listItems(db(), [row.id]),
     repository.listEvents(db(), row.id),
   ]);
@@ -531,6 +572,8 @@ export async function getTracking(code: string) {
       unit: item.unit,
       quantity: Number(item.quantity),
     })),
+    /** What this customer still has, and what this order took from it. */
+    packages,
     total: row.total ?? 0,
     paid: row.paid ?? 0,
     balanceDue: row.balanceDue ?? 0,

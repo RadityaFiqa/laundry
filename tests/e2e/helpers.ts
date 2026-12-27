@@ -100,6 +100,7 @@ export async function addOrder(page: Page, quantity = 3) {
       bagCount: 1,
       notes: null,
       payment: null,
+      expectedQuota: 0,
       expectedTotal: services[0].price * quantity,
     },
   });

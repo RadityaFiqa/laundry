@@ -12,7 +12,9 @@ export function useQuote(draft: Draft | null | undefined) {
     trpc.orders.quote.queryOptions(
       {
         shop,
-        ...(draft ? draftToQuote(draft) : { customerId: "", items: [], benefit: null }),
+        ...(draft
+          ? draftToQuote(draft)
+          : { customerId: "", items: [], benefit: null, usePackages: true }),
       },
       {
         enabled: Boolean(draft?.customer && draft.items.length > 0),

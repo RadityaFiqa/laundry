@@ -20,7 +20,7 @@ export default async function WeightPage({
       <Hydrate
         load={(client) => [
           client.prefetchQuery(trpc.catalog.services.queryOptions({ shop })),
-          client.prefetchQuery(trpc.promotions.packagesForSale.queryOptions({ shop })),
+          client.prefetchQuery(trpc.packages.forSale.queryOptions({ shop })),
         ]}
       >
         <EnterQuantity kind={kind} id={id} />

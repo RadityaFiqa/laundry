@@ -41,14 +41,14 @@ export function BenefitPicker({
     return (
       <Button size="md" variant="secondary" onClick={() => setOpen(true)}>
         <TicketPercent aria-hidden size={20} />
-        Pakai diskon atau paket
+        Pakai diskon
       </Button>
     );
   return (
     <Card className="flex flex-col gap-1">
       <p className="font-medium text-[13px] text-text-muted">Satu nota memakai satu diskon.</p>
       {options.length === 0 && (
-        <p className="py-2 text-[15px]">Tidak ada diskon atau paket untuk pelanggan ini.</p>
+        <p className="py-2 text-[15px]">Tidak ada diskon untuk pelanggan ini.</p>
       )}
       <ul>
         {options.map((option) => (

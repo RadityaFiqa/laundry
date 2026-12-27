@@ -1,11 +1,7 @@
 import { z } from "zod";
+import { packagePlanSchema, quantitySchema } from "@/modules/packages/contract";
 import { paymentInput, paymentSchema, reasonSchema } from "@/modules/payments/contract";
-import {
-  benefitInput,
-  benefitOptionSchema,
-  daySchema,
-  quantitySchema,
-} from "@/modules/promotions/contract";
+import { benefitInput, benefitOptionSchema, daySchema } from "@/modules/promotions/contract";
 
 /** Shapes shared by the API and the screens. This file must stay free of server code. */
 export const orderStatusSchema = z.enum([
@@ -38,6 +34,8 @@ export const quoteInput = z.object({
       "Layanan tercatat dua kali.",
     ),
   benefit: benefitInput.nullable(),
+  /** Off when the customer wants to keep their kilos for later. */
+  usePackages: z.boolean().default(true),
 });
 export type QuoteInput = z.output<typeof quoteInput>;
 
@@ -56,6 +54,8 @@ export const createOrderInput = quoteInput.extend({
   payment: paymentInput.nullable(),
   /** Only compared with the server's own total, never stored. */
   expectedTotal: z.int(),
+  /** The kilos the cashier saw before saving. Refused when they changed meanwhile. */
+  expectedQuota: z.number(),
 });
 export type CreateOrderInput = z.output<typeof createOrderInput>;
 
@@ -72,7 +72,12 @@ export const quoteSchema = z.object({
   timeZone: z.string(),
   items: z.array(orderItemSchema),
   subtotal: z.int(),
-  /** The one discount or package used on this order. */
+  /** One for every service on this order that has a package. */
+  packages: z.array(packagePlanSchema),
+  /** Kilos counted on, sent back when saving. */
+  quota: z.number(),
+  packageCovered: z.int(),
+  /** The one discount on what is left to pay. */
   benefit: z.object({ label: z.string(), amount: z.int() }).nullable(),
   total: z.int(),
   today: daySchema,
@@ -127,7 +132,9 @@ export const orderDetailSchema = orderCardSchema.extend({
   hasLaundry: z.boolean(),
   items: z.array(orderItemSchema),
   subtotal: z.int(),
-  /** Discount or kilos from a package, with the amount it took off. */
+  /** Kilos paid with a package. */
+  packageUse: z.object({ label: z.string(), kilos: z.number(), amount: z.int() }).nullable(),
+  /** The discount, with the amount it took off. */
   benefit: z.object({ label: z.string(), amount: z.int() }).nullable(),
   payments: z.array(paymentSchema),
   events: z.array(

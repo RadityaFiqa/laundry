@@ -48,6 +48,8 @@ export function orderInput(
     customerId: data.orders[2]?.customerId ?? "",
     items: [{ kind: "service", id: data.services[0]?.id ?? "", quantity: 3 }],
     benefit: null,
+    usePackages: true,
+    expectedQuota: 0,
     dueOn: null,
     bagCount: 1,
     notes: null,

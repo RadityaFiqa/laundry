@@ -75,7 +75,7 @@ export function EnterQuantity({ kind, id }: { kind: DraftItem["kind"]; id: strin
   const { shop, path } = useShop();
   const trpc = useTRPC();
   const services = useQuery(trpc.catalog.services.queryOptions({ shop }));
-  const packages = useQuery(trpc.promotions.packagesForSale.queryOptions({ shop }));
+  const packages = useQuery(trpc.packages.forSale.queryOptions({ shop }));
   const draft = useDraft();
   const product: Product | undefined =
     kind === "service"

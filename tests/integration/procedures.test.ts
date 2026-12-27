@@ -106,6 +106,7 @@ it("never touches a foreign row through its id, from inside one's own branch", a
     notes: null,
     payment: null,
     expectedTotal: 8_000,
+    expectedQuota: 0,
   };
   const promotion = {
     name: "X",
@@ -132,6 +133,20 @@ it("never touches a foreign row through its id, from inside one's own branch", a
   const [supply] = (await call(theirs.owner, "supplies.list", {
     shop: theirs.shop.code,
   })) as { id: string }[];
+  await call(theirs.owner, "orders.create", {
+    ...newOrder,
+    shop: theirs.shop.code,
+    customerId,
+    benefit: null,
+    items: [{ kind: "package", id: theirs.pack.id, quantity: 1 }],
+    usePackages: false,
+    expectedTotal: 140_000,
+    payment: { ...payment, id: crypto.randomUUID(), amount: 140_000 },
+  });
+  const holders = (await call(theirs.owner, "packages.holders", {
+    shop: theirs.shop.code,
+  })) as { items: { id: string }[] };
+  const [held] = holders.items;
   const attempts: [string, object][] = [
     ["orders.detail", { id }],
     ["orders.changeStatus", { id, from: "ironing", to: "packing" }],
@@ -140,11 +155,12 @@ it("never touches a foreign row through its id, from inside one's own branch", a
     ["orders.handOver", { id, payment: null }],
     ["orders.cancel", { id, reason: "Iseng" }],
     ["orders.quote", { ...wash, customerId }],
-    ["orders.create", { ...wash, ...newOrder, customerId }],
+    ["orders.create", { ...wash, ...newOrder, id: crypto.randomUUID(), customerId }],
     [
       "orders.create",
       {
         ...newOrder,
+        id: crypto.randomUUID(),
         customerId: ours.orders[0]?.customerId,
         benefit: null,
         items: [{ kind: "service", id: serviceId, quantity: 1 }],
@@ -166,16 +182,18 @@ it("never touches a foreign row through its id, from inside one's own branch", a
       { id: customerId, name: "X", whatsapp: "081200000001", notes: null, acceptsReminders: true },
     ],
     ["customers.erase", { id: customerId }],
+    ["customers.usablePackages", { id: customerId }],
+    ["packages.owned", { id: held?.id }],
     [
       "catalog.update",
       { id: serviceId, name: "X", unit: "kg", price: 1, turnaroundDays: 1, isActive: true },
     ],
     ["promotions.savePromotion", { id: theirs.promotion.id, promotion }],
     [
-      "promotions.savePackage",
+      "packages.save",
       { id: theirs.pack.id, package: { ...pack, serviceId: ours.services[0]?.id } },
     ],
-    ["promotions.savePackage", { id: null, package: pack }],
+    ["packages.save", { id: null, package: pack }],
     ["promotions.savePromotion", { id: null, promotion: { ...promotion, serviceId } }],
     ["supplies.save", { id: supply?.id, ...soap }],
     ["supplies.count", { counts: [{ id: supply?.id, onHand: 1 }] }],

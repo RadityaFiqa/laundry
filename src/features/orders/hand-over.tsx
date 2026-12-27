@@ -7,7 +7,7 @@ import type { PaymentMethod } from "@/modules/payments/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { dayOf } from "@/shared/lib/dates";
-import { formatDateTime, formatRupiah, formatShortDate } from "@/shared/lib/format";
+import { formatDateTime, formatQuantity, formatRupiah, formatShortDate } from "@/shared/lib/format";
 import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
 import { Button, ButtonLink } from "@/shared/ui/button";
@@ -64,6 +64,11 @@ export function HandOver({ id }: { id: string }) {
         <ItemRows items={order.items} />
       </Card>
       <Card className="flex flex-col gap-1.5">
+        {order.packageUse && (
+          <AmountRow muted label={`Dibayar paket, ${formatQuantity(order.packageUse.kilos, "kg")}`}>
+            -{formatRupiah(order.packageUse.amount)}
+          </AmountRow>
+        )}
         {order.benefit && (
           <AmountRow muted label={order.benefit.label}>
             -{formatRupiah(order.benefit.amount)}

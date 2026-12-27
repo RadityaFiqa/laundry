@@ -1,5 +1,5 @@
 import type { Day } from "@/shared/lib/dates";
-import { formatRupiah, lineTotal, type Unit } from "@/shared/lib/format";
+import { formatRupiah, type Unit } from "@/shared/lib/format";
 import type { PromotionState } from "./contract";
 
 export type PricedLine = {
@@ -7,6 +7,7 @@ export type PricedLine = {
   unit: Unit;
   unitPrice: number;
   quantity: number;
+  /** What is left to pay for this line, after kilos from a package. */
   subtotal: number;
 };
 
@@ -41,7 +42,7 @@ export function promotionDiscount(rule: PromotionRule, lines: PricedLine[], toda
   if (laundryTotal(lines) < rule.minSubtotal)
     return blocked(`Untuk nota minimal ${formatRupiah(rule.minSubtotal)}.`);
   const base = laundryTotal(lines, rule.serviceId);
-  if (base === 0) return blocked("Layanannya tidak ada di nota ini.");
+  if (base === 0) return blocked("Tidak ada yang dibayar untuk layanan ini di nota.");
   const amount = rule.percentOff
     ? Math.floor((base * rule.percentOff) / 100)
     : (rule.amountOff ?? 0);
@@ -51,21 +52,6 @@ export function promotionDiscount(rule: PromotionRule, lines: PricedLine[], toda
 export function voucherDiscount(amount: number, lines: PricedLine[]): Outcome {
   const base = laundryTotal(lines);
   return base === 0
-    ? blocked("Belum ada cucian di nota ini.")
+    ? blocked("Tidak ada cucian yang dibayar di nota ini.")
     : { amount: Math.min(amount, base), blocked: null };
 }
-
-/** Kilos come out of the package first. Whatever it cannot cover is paid as usual. */
-export function packageCover(
-  owned: { serviceId: string; remaining: number },
-  lines: PricedLine[],
-): Outcome & { quantity: number } {
-  const line = lines.find((item) => item.serviceId === owned.serviceId);
-  if (!line) return { ...blocked("Layanan paketnya tidak ada di nota ini."), quantity: 0 };
-  if (owned.remaining <= 0) return { ...blocked("Kilonya sudah habis."), quantity: 0 };
-  const quantity = Math.min(line.quantity, owned.remaining);
-  return { amount: lineTotal(line.unitPrice, quantity), blocked: null, quantity };
-}
-
-export const packageSaving = (servicePrice: number, quantity: number, price: number) =>
-  Math.max(0, lineTotal(servicePrice, quantity) - price);

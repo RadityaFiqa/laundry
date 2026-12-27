@@ -1,12 +1,13 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { MessageCircle, Pencil } from "lucide-react";
+import { History, MessageCircle, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { chooseCustomer } from "@/features/new-order/draft";
 import { STATUS_LABEL } from "@/features/orders/labels";
-import type { PackagePurchase } from "@/modules/promotions/contract";
+import { PACKAGE_STATE_LABEL } from "@/features/packages/labels";
+import { Quota } from "@/features/packages/quota";
+import type { OwnedPackage } from "@/modules/packages/contract";
 import { useTRPC } from "@/shared/api/trpc";
-import { dayOf } from "@/shared/lib/dates";
 import { formatLongDate, formatRupiah, formatShortDate } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
 import { useShop } from "@/shared/lib/use-shop";
@@ -17,16 +18,20 @@ import { LinkRow } from "@/shared/ui/link-row";
 import { ActionBar, Card, ScreenHeader } from "@/shared/ui/screen";
 import { StatusChip } from "@/shared/ui/status-chip";
 import { contentsText } from "./labels";
-import { Quota } from "./quota-bar";
 
-function ActivePackage({ purchase, timeZone }: { purchase: PackagePurchase; timeZone: string }) {
-  const until = formatLongDate(dayOf(new Date(purchase.expiresAt), timeZone));
+function ActivePackage({ owned }: { owned: OwnedPackage }) {
+  const { path } = useShop();
   return (
-    <Card className="flex flex-col gap-2">
-      <h2 className="font-semibold text-[15px]">{purchase.name}</h2>
-      <Quota remaining={purchase.remaining} quantity={purchase.quantity} />
+    <Card className="flex flex-col gap-1">
+      <div className="-my-2 flex items-center justify-between gap-3">
+        <h2 className="font-semibold text-[15px]">{owned.name}</h2>
+        <HeaderLink href={path(`/customers/packages/${owned.id}`)} icon={History}>
+          Pemakaian
+        </HeaderLink>
+      </div>
+      <Quota remaining={owned.remaining} quantity={owned.quantity} />
       <p className="font-medium text-[13px] text-text-muted">
-        {purchase.serviceName}, berlaku sampai {until}
+        {owned.serviceName}, berlaku sampai {formatLongDate(owned.expiresOn)}
       </p>
     </Card>
   );
@@ -55,7 +60,8 @@ export function CustomerDetail({ id }: { id: string }) {
       </>
     );
   const customer = query.data;
-  const active = customer.packages.filter((purchase) => purchase.state === "active");
+  const active = customer.packages.filter((owned) => owned.state === "active");
+  const past = customer.packages.filter((owned) => owned.state !== "active");
   return (
     <>
       <ScreenHeader title={customer.name} back={back}>
@@ -84,8 +90,8 @@ export function CustomerDetail({ id }: { id: string }) {
           </Figure>
         </dl>
       </Card>
-      {active.map((purchase) => (
-        <ActivePackage key={purchase.id} purchase={purchase} timeZone={customer.timeZone} />
+      {active.map((owned) => (
+        <ActivePackage key={owned.id} owned={owned} />
       ))}
       {customer.notes && (
         <Card>
@@ -93,9 +99,15 @@ export function CustomerDetail({ id }: { id: string }) {
           <p className="font-semibold text-[15px]">{customer.notes}</p>
         </Card>
       )}
-      <ButtonLink size="md" variant="outline" href={path(`/customers/packages/new?customer=${id}`)}>
-        {active.length > 0 ? "Jual paket lagi" : "Jual paket"}
-      </ButtonLink>
+      {active.length === 0 && (
+        <ButtonLink
+          size="md"
+          variant="outline"
+          href={path(`/customers/packages/new?customer=${id}`)}
+        >
+          Jual paket
+        </ButtonLink>
+      )}
       <h2 className="font-semibold text-lg">Nota terakhir</h2>
       {customer.recentOrders.length === 0 ? (
         <p className="text-[15px] text-text-muted">Belum ada nota.</p>
@@ -116,6 +128,25 @@ export function CustomerDetail({ id }: { id: string }) {
             ))}
           </ul>
         </Card>
+      )}
+      {past.length > 0 && (
+        <>
+          <h2 className="font-semibold text-lg">Paket sebelumnya</h2>
+          <Card flush>
+            <ul>
+              {past.map((owned) => (
+                <LinkRow
+                  key={owned.id}
+                  href={path(`/customers/packages/${owned.id}`)}
+                  title={owned.name}
+                  detail={`Sampai ${formatLongDate(owned.expiresOn)}`}
+                >
+                  <StatusChip tone="received">{PACKAGE_STATE_LABEL[owned.state]}</StatusChip>
+                </LinkRow>
+              ))}
+            </ul>
+          </Card>
+        </>
       )}
       <ActionBar>
         <div className="flex gap-2">

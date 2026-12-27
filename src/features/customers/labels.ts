@@ -1,13 +1,6 @@
 import type { RecentOrder } from "@/modules/customers/contract";
-import type { PackagePurchase } from "@/modules/promotions/contract";
 import { type Day, daysBetween } from "@/shared/lib/dates";
 import { formatNumber, formatQuantity, formatShortDate } from "@/shared/lib/format";
-
-export const PURCHASE_STATE_LABEL: Record<PackagePurchase["state"], string> = {
-  active: "Aktif",
-  empty: "Habis",
-  expired: "Kedaluwarsa",
-};
 
 /** 11 nota, terakhir 22 Des */
 export function visitText(
