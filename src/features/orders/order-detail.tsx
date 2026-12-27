@@ -34,15 +34,17 @@ function Summary({ order, now }: { order: Order; now: number }) {
             {formatPhone(order.customer.whatsapp)}
           </p>
         </div>
-        <ButtonLink
-          size="md"
-          variant="secondary"
-          href={`https://wa.me/${order.customer.whatsapp}`}
-          target="_blank"
-        >
-          <MessageCircle aria-hidden size={20} />
-          Chat
-        </ButtonLink>
+        {order.customer.whatsapp && (
+          <ButtonLink
+            size="md"
+            variant="secondary"
+            href={`https://wa.me/${order.customer.whatsapp}`}
+            target="_blank"
+          >
+            <MessageCircle aria-hidden size={20} />
+            Chat
+          </ButtonLink>
+        )}
       </div>
       <div className="flex flex-col gap-1.5 pt-2">
         {order.items.map((item) => (

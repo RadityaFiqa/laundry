@@ -4,7 +4,7 @@ import { CustomerDetail } from "@/features/customers/customer-detail";
 import { requirePageShop } from "@/server/http/session";
 import { Hydrate } from "@/server/trpc/hydrate";
 import { trpc } from "@/server/trpc/server";
-import { Screen, ScreenHeader } from "@/shared/ui/screen";
+import { Screen } from "@/shared/ui/screen";
 
 export default async function CustomerPage({ params }: PageProps<"/s/[shop]/customers/[id]">) {
   const { shop } = await params;
@@ -13,7 +13,6 @@ export default async function CustomerPage({ params }: PageProps<"/s/[shop]/cust
   if (!id) notFound();
   return (
     <Screen>
-      <ScreenHeader title="Pelanggan" back={`/s/${shop}/customers`} />
       <Hydrate
         load={(client) => [client.prefetchQuery(trpc.customers.detail.queryOptions({ shop, id }))]}
       >

@@ -110,26 +110,51 @@ test("sells a package to a new customer, counts the income, and shows the quota"
 }) => {
   await page.goto(at("/orders"));
   await page.getByRole("link", { name: "Pelanggan", exact: true }).click();
-  await page.getByRole("link", { name: "Tambah pelanggan paket" }).click();
+  await page.getByRole("link", { name: "Tambah", exact: true }).click();
   await page.getByLabel("Nama", { exact: true }).fill("Bu Kartika");
   await page.getByLabel("Nomor WhatsApp").fill("0812-0000-0555");
+  await page.getByLabel("Catatan").fill("Pewangi lembut");
   await page.getByRole("button", { name: "Simpan pelanggan" }).click();
-  await expect(page.getByText("Bu Kartika")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bu Kartika" })).toBeVisible();
+  await expect(page.getByText("Pewangi lembut")).toBeVisible();
+  await page.getByRole("link", { name: "Jual paket" }).click();
   await page.getByRole("radio", { name: /Paket 20 kilo/ }).check();
   await page.getByText("QRIS", { exact: true }).click();
   await page.getByRole("button", { name: "Terima Rp140.000" }).click();
   await expect(page.getByRole("heading", { name: /tersimpan/ })).toBeVisible();
   await expect(page.getByText("Bayar QRIS")).toBeVisible();
 
-  await page.getByRole("link", { name: "Selesai" }).click();
-  await page.getByText("Punya paket", { exact: true }).click();
-  await page.getByRole("link", { name: /Bu Kartika.*Sisa 20 kg/ }).click();
-  await expect(page.getByText("Aktif", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Ubah" }).click();
-  await page.getByLabel("Nama").fill("Ibu Kartika");
-  await page.getByRole("button", { name: "Simpan" }).click();
-  await expect(page.getByRole("heading", { name: "Ibu Kartika" })).toBeVisible();
+  await page.goto(at("/customers"));
+  await page.getByLabel("Cari pelanggan").fill("0812-0000-0555");
+  await page.getByRole("link", { name: /Bu Kartika.*1 nota, hari ini.*Paket 20 kg/ }).click();
+  await expect(page.getByText("dari 20 kg")).toBeVisible();
 
   await page.goto(at("/reports"));
   await expect(page.getByText(/^Paket prabayar/)).toBeVisible();
+});
+
+test("changes a customer, and erases one without unfinished business", async ({ page }) => {
+  await page.goto(at("/customers/new"));
+  await page.getByLabel("Nama", { exact: true }).fill("Bu Tuti");
+  await page.getByLabel("Nomor WhatsApp").fill("0812-0000-0556");
+  await page.getByRole("button", { name: "Simpan pelanggan" }).click();
+  await expect(page.getByRole("heading", { name: "Bu Tuti" })).toBeVisible();
+  await page.getByRole("link", { name: "Ubah" }).click();
+  await expect(page.getByRole("heading", { name: "Ubah pelanggan" })).toBeVisible();
+  await page.getByLabel("Nomor WhatsApp").fill("0811-0000-000");
+  await page.getByRole("button", { name: "Simpan perubahan" }).click();
+  await expect(page.getByText("Bu Lestari")).toBeVisible();
+  await page.getByLabel("Nama", { exact: true }).fill("Ibu Tuti");
+  await page.getByLabel("Nomor WhatsApp").fill("0812-0000-0557");
+  await page.getByRole("checkbox", { name: /Boleh dikirimi pengingat/ }).uncheck();
+  await page.getByRole("button", { name: "Simpan perubahan" }).click();
+  await expect(page.getByRole("heading", { name: "Ibu Tuti" })).toBeVisible();
+  await expect(page.getByText("Tanpa pengingat")).toBeVisible();
+
+  await page.getByRole("link", { name: "Ubah" }).click();
+  await page.getByRole("button", { name: "Hapus data pelanggan" }).click();
+  await page.getByRole("button", { name: "Hapus data", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pelanggan", exact: true })).toBeVisible();
+  await page.getByLabel("Cari pelanggan").fill("Tuti");
+  await expect(page.getByText("Tidak ada yang cocok.")).toBeVisible();
 });

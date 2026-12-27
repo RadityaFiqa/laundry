@@ -55,6 +55,12 @@ export const clearDraft = (shop: string) => storeOf(shop).write(null);
 export const updateDraft = (shop: string, changes: Partial<Draft>) =>
   storeOf(shop).write({ ...(storeOf(shop).read() ?? emptyDraft()), ...changes });
 
+/** Discounts and packages belong to one customer, so another customer starts without them. */
+export function chooseCustomer(shop: string, customer: NonNullable<Draft["customer"]>) {
+  const isSame = storeOf(shop).read()?.customer?.id === customer.id;
+  updateDraft(shop, { customer, ...(isSame ? {} : { benefit: null, benefitChosen: false }) });
+}
+
 /** Zero removes the line. A benefit is chosen again when the contents change. */
 export function setItem(shop: string, item: DraftItem) {
   const items = storeOf(shop).read()?.items ?? [];

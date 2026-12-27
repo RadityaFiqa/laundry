@@ -171,7 +171,7 @@ export async function createOrder(actor: ShopActor, input: CreateOrderInput) {
 
     const now = new Date();
     const orderDate = dayOf(now, timeZone);
-    const customer = await getCustomer(tx, shopId, input.customerId);
+    const customer = await getCustomer(tx, shopId, input.customerId, true);
     const lines = await priceItems(tx, shopId, input.items);
     const benefit = input.benefit
       ? await priceBenefit(tx, {

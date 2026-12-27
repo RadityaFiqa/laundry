@@ -2,6 +2,7 @@ import "server-only";
 
 export {
   createCustomer,
+  eraseCustomer,
   getCustomer,
   getCustomerDetail,
   listCustomers,

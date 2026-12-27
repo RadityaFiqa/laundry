@@ -83,7 +83,11 @@ it("gives 40 simultaneous orders 40 different numbers", async () => {
 
 it("numbers the orders of two branches separately, even at the same moment", async () => {
   const other = inShop(data.owner, data.secondShop);
-  const customer = await createCustomer(other, { name: "Bu Lain", whatsapp: "0812-9999-0001" });
+  const customer = await createCustomer(other, {
+    name: "Bu Lain",
+    whatsapp: "0812-9999-0001",
+    notes: null,
+  });
   const both = await Promise.all(
     Array.from({ length: 10 }, (_, i) =>
       i % 2
@@ -131,7 +135,7 @@ it("refuses a due date in the past", async () => {
 });
 
 it("keeps one customer per phone number", async () => {
-  const input = { name: "Bu Tini", whatsapp: "6281200000018" };
+  const input = { name: "Bu Tini", whatsapp: "6281200000018", notes: null };
   const [first, second] = [
     await createCustomer(cashier, input),
     await createCustomer(cashier, input),

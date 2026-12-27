@@ -46,6 +46,12 @@ export async function getShop(shopId: string, executor: Executor = db()): Promis
     feedbackVoucherAmount: row.feedbackVoucherAmount,
     feedbackVoucherValidDays: row.feedbackVoucherValidDays,
     googleReviewUrl: row.googleReviewUrl,
+    inactiveAfterDays: row.inactiveAfterDays,
+    reminderCooldownDays: row.reminderCooldownDays,
+    reminderMessage: row.reminderMessage ?? DEFAULT_MESSAGES.reminderMessage,
+    reminderVoucherEnabled: row.reminderVoucherEnabled,
+    reminderVoucherAmount: row.reminderVoucherAmount,
+    reminderVoucherValidDays: row.reminderVoucherValidDays,
   };
 }
 

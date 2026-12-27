@@ -1,154 +1,99 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import type { z } from "zod";
-import {
-  type CustomerFilter,
-  type customerListSchema,
-  LAPSED_DAYS,
-} from "@/modules/customers/contract";
+import type { customerListSchema } from "@/modules/customers/contract";
+import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
-import { dayOf } from "@/shared/lib/dates";
-import { formatQuantity, formatShortDate } from "@/shared/lib/format";
-import { formatPhone } from "@/shared/lib/phone";
+import { formatNumber, formatQuantity } from "@/shared/lib/format";
 import { useShop } from "@/shared/lib/use-shop";
-import { ButtonLink } from "@/shared/ui/button";
+import { Button } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
-import { Field } from "@/shared/ui/field";
+import { Field, FormError } from "@/shared/ui/field";
 import { LinkRow } from "@/shared/ui/link-row";
 import { Card } from "@/shared/ui/screen";
-import { Segmented } from "@/shared/ui/segmented";
-import { awayText } from "./labels";
+import { StatusChip } from "@/shared/ui/status-chip";
+import { visitText } from "./labels";
 
-type Days = "30" | "60" | "90";
-const EMPTY: Record<CustomerFilter, string> = {
-  all: "Belum ada pelanggan.",
-  package: "Belum ada pelanggan dengan paket aktif.",
-  lapsed: "Tidak ada. Semua pelanggan mencuci dalam waktu ini, atau cuciannya masih di toko.",
-};
+type Page = z.infer<typeof customerListSchema>;
 
-function Row({
-  customer: { id, name, whatsapp, orderCount, quota, daysAway },
-  lapsed,
-  timeZone,
-}: {
-  customer: z.infer<typeof customerListSchema>["items"][number];
-  lapsed: boolean;
-  timeZone: string;
-}) {
+function Row({ customer, today }: { customer: Page["items"][number]; today: string }) {
   const { path } = useShop();
-  const dateOf = (instant: string) => formatShortDate(dayOf(new Date(instant), timeZone));
-  if (lapsed)
-    return <LinkRow href={path(`/customers/${id}`)} title={name} detail={awayText(daysAway)} />;
+  const { id, name, quota, awayDays } = customer;
   return (
-    <LinkRow
-      href={path(`/customers/${id}`)}
-      title={name}
-      detail={`${formatPhone(whatsapp)}, ${orderCount} nota`}
-    >
-      {quota && (
-        <span className="shrink-0 text-right">
-          <span className="block font-semibold text-[15px] tabular-nums">
-            Sisa {formatQuantity(quota.remaining, "kg")}
-          </span>
-          <span className="block font-medium text-[13px] text-text-muted">
-            sampai {dateOf(quota.expiresAt)}
-          </span>
-        </span>
+    <LinkRow href={path(`/customers/${id}`)} title={name} detail={visitText(customer, today)}>
+      {quota !== null ? (
+        <StatusChip tone="processing">Paket {formatQuantity(quota, "kg")}</StatusChip>
+      ) : (
+        awayDays !== null && <StatusChip tone="received">{awayDays} hari</StatusChip>
       )}
     </LinkRow>
   );
 }
 
-export function CustomerList({ initialShow }: { initialShow: CustomerFilter }) {
-  const { shop, path } = useShop();
+export function CustomerList() {
+  const { shop } = useShop();
   const trpc = useTRPC();
-  const [show, setShow] = useState(initialShow);
-  const [days, setDays] = useState<Days>("30");
   const [text, setText] = useState("");
   const query = useDeferredValue(text.trim());
-  const list = useQuery(
-    trpc.customers.list.queryOptions(
-      { shop, query, show, lapsedDays: show === "lapsed" ? Number(days) : LAPSED_DAYS },
-      { placeholderData: (previous) => previous },
+  const list = useInfiniteQuery(
+    trpc.customers.list.infiniteQueryOptions(
+      { shop, query },
+      {
+        getNextPageParam: (page) => page.nextCursor,
+        placeholderData: (previous) => previous,
+      },
     ),
   );
+  const first = list.data?.pages[0];
   return (
     <>
-      <Segmented<CustomerFilter>
-        label="Tampilkan"
-        value={show}
-        options={[
-          { value: "all", label: "Semua" },
-          { value: "package", label: "Punya paket" },
-          { value: "lapsed", label: "Lama tidak cuci" },
-        ]}
-        onChange={(next) => {
-          setShow(next);
-          // So that going back returns to the same list.
-          window.history.replaceState(
-            null,
-            "",
-            next === "all" ? path("/customers") : `?show=${next}`,
-          );
-        }}
-      />
-      {show === "lapsed" && (
-        <Segmented<Days>
-          showLabel
-          label="Tidak mencuci selama"
-          value={days}
-          options={[
-            { value: "30", label: "30 hari" },
-            { value: "60", label: "60 hari" },
-            { value: "90", label: "90 hari" },
-          ]}
-          onChange={setDays}
-        />
-      )}
       <Field
         label="Cari pelanggan"
         type="search"
         icon={Search}
-        placeholder="Nama atau nomor"
+        placeholder="Nama atau nomor HP"
         autoComplete="off"
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      {!list.data ? (
+      {!list.data || !first ? (
         <LoadState query={list} loading="Memuat pelanggan..." />
       ) : (
         <>
           <StaleNotice query={list} />
-          {list.data.items.length === 0 ? (
-            <p className="text-[15px] text-text-muted">
-              {query ? "Tidak ada yang cocok." : EMPTY[show]}
-            </p>
-          ) : (
+          <p className="font-medium text-[13px] text-text-muted" role="status">
+            {first.total > 0
+              ? `${formatNumber(first.total)} pelanggan, yang terakhir datang di atas`
+              : query
+                ? "Tidak ada yang cocok."
+                : "Belum ada pelanggan. Pelanggan baru bisa ditambahkan di sini atau saat membuat nota."}
+          </p>
+          {first.total > 0 && (
             <Card flush>
               <ul aria-label="Pelanggan">
-                {list.data.items.map((customer) => (
-                  <Row
-                    key={customer.id}
-                    customer={customer}
-                    lapsed={show === "lapsed"}
-                    timeZone={list.data.timeZone}
-                  />
-                ))}
+                {list.data.pages.flatMap((page) =>
+                  page.items.map((customer) => (
+                    <Row key={customer.id} customer={customer} today={page.today} />
+                  )),
+                )}
               </ul>
             </Card>
           )}
-          {list.data.hasMore && (
-            <p className="font-medium text-[13px] text-text-muted">
-              Baru 100 pelanggan pertama yang tampil. Cari nama atau nomornya.
-            </p>
+          {list.isFetchNextPageError && <FormError message={errorMessage(list.error)} />}
+          {list.hasNextPage && (
+            <Button
+              size="md"
+              variant="outline"
+              disabled={list.isFetchingNextPage}
+              onClick={() => list.fetchNextPage()}
+            >
+              {list.isFetchingNextPage ? "Memuat..." : "Tampilkan lagi"}
+            </Button>
           )}
         </>
       )}
-      <div className="sticky bottom-[88px] z-10 mt-auto">
-        <ButtonLink href={path("/customers/packages/new")}>Tambah pelanggan paket</ButtonLink>
-      </div>
     </>
   );
 }

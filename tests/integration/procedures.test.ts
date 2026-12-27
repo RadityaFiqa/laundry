@@ -161,7 +161,11 @@ it("never touches a foreign row through its id, from inside one's own branch", a
     ["payments.receive", { orderId: id, payment }],
     ["payments.void", { id: payments[0]?.id, reason: "Iseng" }],
     ["customers.detail", { id: customerId }],
-    ["customers.update", { id: customerId, name: "X", whatsapp: "081200000001" }],
+    [
+      "customers.update",
+      { id: customerId, name: "X", whatsapp: "081200000001", notes: null, acceptsReminders: true },
+    ],
+    ["customers.erase", { id: customerId }],
     [
       "catalog.update",
       { id: serviceId, name: "X", unit: "kg", price: 1, turnaroundDays: 1, isActive: true },

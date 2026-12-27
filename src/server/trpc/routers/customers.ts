@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   createCustomer,
+  eraseCustomer,
   getCustomerDetail,
   listCustomers,
   searchCustomers,
@@ -37,6 +38,10 @@ export const customersRouter = router({
     .input(updateCustomerInput)
     .output(customerSchema)
     .mutation(({ ctx, input: { shop: _shop, ...input } }) => updateCustomer(ctx.actor, input)),
+
+  erase: shopProcedure
+    .input(z.object({ id: z.uuid() }))
+    .mutation(({ ctx, input }) => eraseCustomer(ctx.actor, input.id)),
 
   create: shopProcedure
     .input(createCustomerInput)

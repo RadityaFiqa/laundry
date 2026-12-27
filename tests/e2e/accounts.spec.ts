@@ -152,5 +152,5 @@ test("a forgotten password is replaced through the email, once", async ({ browse
   await save();
   await expect(page.getByText("Tautan sudah dipakai atau kedaluwarsa.")).toBeVisible();
   await submitPassword(page, email, "sepatu merah di rak");
-  await expect(page.getByRole("heading", { name: "Pesanan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pilih cabang" })).toBeVisible();
 });

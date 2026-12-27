@@ -1,22 +1,16 @@
 import "server-only";
-import {
-  and,
-  asc,
-  count,
-  eq,
-  gt,
-  ilike,
-  isNotNull,
-  isNull,
-  max,
-  min,
-  or,
-  sql,
-  sum,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql, sum } from "drizzle-orm";
 import type { Executor } from "@/server/db/client";
-import { customerPackageBalances, customers, orderItems, orders } from "@/server/db/schema";
-import type { CreateCustomerInput, CustomerFilter, UpdateCustomerInput } from "./contract";
+import {
+  customerActivity,
+  customerPackageBalances,
+  customers,
+  orderBalances,
+  orderItems,
+  orders,
+  packageUsages,
+} from "@/server/db/schema";
+import type { CreateCustomerInput, UpdateCustomerInput } from "./contract";
 
 const columns = {
   id: customers.id,
@@ -54,93 +48,148 @@ export function search(db: Executor, shopId: string, query: string, limit: numbe
     .limit(limit);
 }
 
-/** The last laundry of each customer. Selling a package alone is not laundry. */
-const washing = (db: Executor) =>
+/** Kilos left on packages that still count. */
+const quotas = (db: Executor, now: Date) =>
   db
-    .select({
-      customerId: orders.customerId,
-      lastWashAt: max(orders.receivedAt).as("last_wash_at"),
-      isHere: sql<boolean>`bool_or(${orders.status} <> 'completed')`.as("is_here"),
-    })
-    .from(orders)
-    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
-    .where(and(isNull(orders.cancelledAt), isNotNull(orderItems.serviceId)))
-    .groupBy(orders.customerId)
-    .as("washing");
-
-/** With the kilos left on packages that still count. */
-export function list(
-  db: Executor,
-  shopId: string,
-  input: { query: string; show: CustomerFilter; lapsedSince: Date; now: Date; limit: number },
-) {
-  const quota = db
     .select({
       customerId: customerPackageBalances.customerId,
       remaining: sum(customerPackageBalances.remaining).as("quota_remaining"),
-      expiresAt: min(customerPackageBalances.expiresAt).as("quota_expires_at"),
     })
     .from(customerPackageBalances)
     .where(
-      and(
-        gt(customerPackageBalances.remaining, "0"),
-        gt(customerPackageBalances.expiresAt, input.now),
-      ),
+      and(gt(customerPackageBalances.remaining, "0"), gt(customerPackageBalances.expiresAt, now)),
     )
     .groupBy(customerPackageBalances.customerId)
     .as("quota");
-  const washed = washing(db);
-  const lapsed = and(
-    // Someone who never washed counts from the day they were registered.
-    sql`coalesce(${washed.lastWashAt}, ${customers.createdAt}) <= ${input.lapsedSince.toISOString()}::timestamptz`,
-    sql`${washed.isHere} is not true`,
-  );
-  const only = { all: undefined, package: isNotNull(quota.customerId), lapsed };
-  return (
-    db
-      .select({
-        ...columns,
-        lastWashAt: washed.lastWashAt,
-        orderCount: db.$count(orders, eq(orders.customerId, customers.id)),
-        remaining: quota.remaining,
-        expiresAt: quota.expiresAt,
-      })
-      .from(customers)
-      .leftJoin(quota, eq(quota.customerId, customers.id))
-      .leftJoin(washed, eq(washed.customerId, customers.id))
-      .where(and(known(shopId), matches(input.query), only[input.show]))
-      // Who left most recently comes first.
-      .orderBy(
-        ...(input.show === "lapsed"
-          ? [sql`coalesce(${washed.lastWashAt}, ${customers.createdAt}) desc`]
-          : []),
-        asc(sql`lower(${customers.name})`),
-        asc(customers.id),
-      )
-      .limit(input.limit)
-  );
+
+/** Who came last is on top. */
+export function list(
+  db: Executor,
+  shopId: string,
+  input: { query: string; now: Date; offset: number; limit: number },
+) {
+  const quota = quotas(db, input.now);
+  return db
+    .select({
+      ...columns,
+      orderCount: customerActivity.orderCount,
+      lastVisitOn: customerActivity.lastOrderDate,
+      remaining: quota.remaining,
+    })
+    .from(customers)
+    .innerJoin(customerActivity, eq(customerActivity.customerId, customers.id))
+    .leftJoin(quota, eq(quota.customerId, customers.id))
+    .where(and(known(shopId), matches(input.query)))
+    .orderBy(
+      sql`${customerActivity.lastOrderDate} desc nulls last`,
+      asc(sql`lower(${customers.name})`),
+      asc(customers.id),
+    )
+    .limit(input.limit)
+    .offset(input.offset);
 }
 
-export async function findActivity(db: Executor, shopId: string, id: string) {
-  const washed = washing(db);
+export const countAll = (db: Executor, shopId: string, query: string) =>
+  db.$count(customers, and(known(shopId), matches(query)));
+
+export async function findDetail(db: Executor, shopId: string, id: string) {
   const [row] = await db
     .select({
       ...columns,
+      notes: customers.notes,
+      acceptsReminders: customers.acceptsReminders,
       createdAt: customers.createdAt,
-      lastWashAt: washed.lastWashAt,
-      isHere: washed.isHere,
+      orderCount: customerActivity.orderCount,
+      lastVisitOn: customerActivity.lastOrderDate,
+      totalPaid: customerActivity.totalPaid,
     })
     .from(customers)
-    .leftJoin(washed, eq(washed.customerId, customers.id))
+    .innerJoin(customerActivity, eq(customerActivity.customerId, customers.id))
     .where(and(known(shopId), eq(customers.id, id)));
   return row;
 }
 
-export async function findById(db: Executor, shopId: string, id: string) {
+/** The newest orders with what was in them. Cancelled ones are left out. */
+export async function listRecentOrders(db: Executor, customerId: string, limit: number) {
+  const rows = await db
+    .select({
+      id: orders.id,
+      orderDate: orders.orderDate,
+      dailyNumber: orders.dailyNumber,
+      status: orders.status,
+      total: orderBalances.total,
+      packageKilos: sql<string>`(select coalesce(sum(${packageUsages.quantity}), 0)
+        from ${packageUsages} where ${packageUsages.orderId} = ${orders.id})`,
+    })
+    .from(orders)
+    .innerJoin(orderBalances, eq(orderBalances.orderId, orders.id))
+    .where(and(eq(orders.customerId, customerId), isNull(orders.cancelledAt)))
+    .orderBy(desc(orders.receivedAt))
+    .limit(limit);
+  if (rows.length === 0) return [];
+  const items = await db
+    .select({
+      orderId: orderItems.orderId,
+      name: orderItems.itemName,
+      unit: orderItems.unit,
+      quantity: orderItems.quantity,
+    })
+    .from(orderItems)
+    .where(
+      inArray(
+        orderItems.orderId,
+        rows.map((row) => row.id),
+      ),
+    );
+  return rows.map((row) => ({ ...row, items: items.filter((item) => item.orderId === row.id) }));
+}
+
+/** Whoever changes or uses this customer next waits until the transaction ends. */
+export async function lock(tx: Executor, shopId: string, id: string) {
+  const [row] = await tx
+    .select(columns)
+    .from(customers)
+    .where(and(known(shopId), eq(customers.id, id)))
+    .for("update");
+  return row;
+}
+
+/** What still ties this customer to the shop. */
+export async function findObligations(db: Executor, id: string, now: Date) {
+  const quota = quotas(db, now);
   const [row] = await db
+    .select({
+      hasOpenOrder: customerActivity.hasOpenOrder,
+      remaining: quota.remaining,
+      balanceDue: sql<string>`(select coalesce(sum(${orderBalances.balanceDue}), 0)
+        from ${orderBalances} join ${orders} on ${orders.id} = ${orderBalances.orderId}
+        where ${orders.customerId} = ${customerActivity.customerId} and ${orders.cancelledAt} is null)`,
+    })
+    .from(customerActivity)
+    .leftJoin(quota, eq(quota.customerId, customerActivity.customerId))
+    .where(eq(customerActivity.customerId, id));
+  return {
+    hasOpenOrder: row?.hasOpenOrder ?? false,
+    balanceDue: Number(row?.balanceDue ?? 0),
+    packageKilos: Number(row?.remaining ?? 0),
+  };
+}
+
+/** The row stays, so orders and reports keep adding up. */
+export async function erase(db: Executor, id: string, name: string, now: Date) {
+  await db
+    .update(customers)
+    .set({ name, whatsapp: null, notes: null, acceptsReminders: false, anonymizedAt: now })
+    .where(eq(customers.id, id));
+}
+
+/** With `share`, the customer cannot be erased until the transaction ends. */
+export async function findById(db: Executor, shopId: string, id: string, share = false) {
+  const query = db
     .select(columns)
     .from(customers)
     .where(and(known(shopId), eq(customers.id, id)));
+  const [row] = await (share ? query.for("share") : query);
   return row;
 }
 

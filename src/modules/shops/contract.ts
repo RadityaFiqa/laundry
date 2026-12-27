@@ -92,6 +92,14 @@ export const shopSettingsSchema = z.object({
   feedbackVoucherAmount: z.int().nullable(),
   feedbackVoucherValidDays: z.int().nullable(),
   googleReviewUrl: z.string().nullable(),
+  /** From this many days without a visit, someone counts as away. */
+  inactiveAfterDays: z.int(),
+  /** Days before the same customer may be reminded again. */
+  reminderCooldownDays: z.int(),
+  reminderMessage: z.string(),
+  reminderVoucherEnabled: z.boolean(),
+  reminderVoucherAmount: z.int().nullable(),
+  reminderVoucherValidDays: z.int().nullable(),
 });
 export type ShopSettings = z.infer<typeof shopSettingsSchema>;
 

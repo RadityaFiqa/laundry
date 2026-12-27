@@ -1,10 +1,13 @@
 import "server-only";
-import { authorize, type ShopActor } from "@/modules/identity";
+import { authorize, recordActivity, type ShopActor } from "@/modules/identity";
 import { listPurchases } from "@/modules/promotions";
+import { getShop } from "@/modules/shops";
 import { db, type Executor, inTransaction } from "@/server/db/client";
 import { AppError } from "@/shared/lib/app-error";
+import { dayOf } from "@/shared/lib/dates";
+import { formatOrderNumber } from "@/shared/lib/order-number";
 import type { CreateCustomerInput, ListCustomersInput, UpdateCustomerInput } from "./contract";
-import { daysAway, lapsedSince } from "./domain";
+import { assertCanErase, awayDays } from "./domain";
 import * as repository from "./repository";
 
 export async function searchCustomers(actor: ShopActor, query: string) {
@@ -27,61 +30,60 @@ export async function createCustomer(actor: ShopActor, input: CreateCustomerInpu
   });
 }
 
-const LIST_LIMIT = 100;
+const PAGE_SIZE = 30;
 
-export async function listCustomers(actor: ShopActor, input: ListCustomersInput) {
+/** A part of the list at a time. */
+export async function listCustomers(actor: ShopActor, { query, cursor }: ListCustomersInput) {
   authorize(actor, "customers:manage");
   const now = new Date();
   const { shopId, timeZone } = actor;
-  const rows = await repository.list(db(), shopId, {
-    query: input.query,
-    show: input.show,
-    lapsedSince: lapsedSince(now, input.lapsedDays),
-    now,
-    limit: LIST_LIMIT + 1,
-  });
+  const [rows, total, { inactiveAfterDays }] = await Promise.all([
+    repository.list(db(), shopId, { query, now, offset: cursor, limit: PAGE_SIZE + 1 }),
+    repository.countAll(db(), shopId, query),
+    getShop(shopId),
+  ]);
+  const today = dayOf(now, timeZone);
   return {
-    timeZone,
-    hasMore: rows.length > LIST_LIMIT,
-    items: rows.slice(0, LIST_LIMIT).map(({ remaining, expiresAt, lastWashAt, ...row }) => ({
+    today,
+    total,
+    items: rows.slice(0, PAGE_SIZE).map(({ remaining, orderCount, ...row }) => ({
       ...row,
-      daysAway: daysAway(lastWashAt, now, timeZone),
-      quota:
-        remaining && expiresAt
-          ? { remaining: Number(remaining), expiresAt: new Date(expiresAt).toISOString() }
-          : null,
+      orderCount: orderCount ?? 0,
+      quota: remaining === null ? null : Number(remaining),
+      awayDays: awayDays(row.lastVisitOn, today, inactiveAfterDays),
     })),
+    nextCursor: rows.length > PAGE_SIZE ? cursor + PAGE_SIZE : null,
   };
 }
+
+const RECENT_ORDERS = 5;
 
 export async function getCustomerDetail(actor: ShopActor, id: string) {
   authorize(actor, "customers:manage");
-  const now = new Date();
   const { timeZone } = actor;
-  const customer = await findActivity(db(), actor.shopId, id);
-  const packages = await listPurchases(id);
+  const customer = await repository.findDetail(db(), actor.shopId, id);
+  if (!customer) throw new AppError("NOT_FOUND", "Pelanggan tidak ditemukan.");
+  const [packages, recent] = await Promise.all([
+    listPurchases(id),
+    repository.listRecentOrders(db(), id, RECENT_ORDERS),
+  ]);
+  const { createdAt, orderCount, totalPaid, ...rest } = customer;
   return {
-    ...describeActivity(customer, now, timeZone),
+    ...rest,
+    orderCount: orderCount ?? 0,
+    totalPaid: totalPaid ?? 0,
+    since: dayOf(createdAt, timeZone),
     timeZone,
     packages,
+    recentOrders: recent.map(({ orderDate, dailyNumber, packageKilos, total, items, ...row }) => ({
+      ...row,
+      number: formatOrderNumber(orderDate, dailyNumber),
+      total: total ?? 0,
+      packageKilos: Number(packageKilos),
+      items: items.map(({ name, unit, quantity }) => ({ name, unit, quantity: Number(quantity) })),
+    })),
   };
 }
-
-async function findActivity(executor: Executor, shopId: string, id: string) {
-  const customer = await repository.findActivity(executor, shopId, id);
-  if (!customer) throw new AppError("NOT_FOUND", "Pelanggan tidak ditemukan.");
-  return customer;
-}
-const describeActivity = (
-  row: Awaited<ReturnType<typeof findActivity>>,
-  now: Date,
-  timeZone: string,
-) => ({
-  id: row.id,
-  name: row.name,
-  whatsapp: row.whatsapp,
-  daysAway: daysAway(row.lastWashAt, now, timeZone),
-});
 
 /** Packages, discounts, and orders stay with the customer when the number changes. */
 export async function updateCustomer(actor: ShopActor, input: UpdateCustomerInput) {
@@ -96,9 +98,24 @@ export async function updateCustomer(actor: ShopActor, input: UpdateCustomerInpu
   });
 }
 
-/** For other modules. */
-export async function getCustomer(executor: Executor, shopId: string, id: string) {
-  const customer = await repository.findById(executor, shopId, id);
+const ERASED_NAME = "Pelanggan dihapus";
+
+/** Personal data goes, orders stay for the reports. This cannot be undone. */
+export async function eraseCustomer(actor: ShopActor, id: string) {
+  authorize(actor, "customers:erase");
+  await inTransaction(actor.id, async (tx) => {
+    if (!(await repository.lock(tx, actor.shopId, id)))
+      throw new AppError("NOT_FOUND", "Pelanggan tidak ditemukan.");
+    const now = new Date();
+    assertCanErase(await repository.findObligations(tx, id, now));
+    await repository.erase(tx, id, ERASED_NAME, now);
+    await recordActivity(tx, actor, { action: "customer_erased", subjectId: id });
+  });
+}
+
+/** For other modules. Inside a transaction, `share` keeps the customer from being erased meanwhile. */
+export async function getCustomer(executor: Executor, shopId: string, id: string, share = false) {
+  const customer = await repository.findById(executor, shopId, id, share);
   if (!customer) throw new AppError("NOT_FOUND", "Pelanggan tidak ditemukan. Pilih lagi.");
   return customer;
 }
