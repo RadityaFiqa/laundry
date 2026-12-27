@@ -64,8 +64,15 @@ function AddShop() {
       )}
     >
       <h2 className="font-bold text-lg">Tambah cabang</h2>
-      <Field label="Nama cabang" name="name" required />
-      <Field label="WhatsApp cabang" name="whatsapp" type="tel" inputMode="tel" required />
+      <Field label="Nama cabang" name="name" placeholder="Cabang Melati" required />
+      <Field
+        label="WhatsApp cabang"
+        name="whatsapp"
+        placeholder="0812-0000-0000"
+        type="tel"
+        inputMode="tel"
+        required
+      />
       <p className="text-[13px] text-text-muted">
         Layanan dan harga disalin dari cabang pertama, lalu bisa diubah.
       </p>

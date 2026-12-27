@@ -25,7 +25,7 @@ function Stars({ rating }: { rating: number }) {
           key={value}
           aria-hidden
           size={18}
-          className={cn("text-text", value <= rating && "fill-highlight")}
+          className={cn("text-text", value <= rating && "fill-star")}
         />
       ))}
     </span>

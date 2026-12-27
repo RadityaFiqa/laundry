@@ -39,6 +39,7 @@ export function SecuritySettings() {
       <PasswordField
         label="Kata sandi sekarang"
         name="current"
+        placeholder="Yang Anda pakai sekarang"
         icon={Lock}
         autoComplete="current-password"
         required
@@ -46,6 +47,7 @@ export function SecuritySettings() {
       <PasswordField
         label="Kata sandi baru"
         name="password"
+        placeholder="Minimal 10 huruf atau angka"
         icon={Lock}
         autoComplete="new-password"
         minLength={PASSWORD_MIN_LENGTH}
@@ -55,6 +57,7 @@ export function SecuritySettings() {
       <PasswordField
         label="Ulangi kata sandi baru"
         name="repeat"
+        placeholder="Ketik sekali lagi"
         icon={Lock}
         autoComplete="new-password"
         required

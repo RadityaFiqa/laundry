@@ -63,6 +63,7 @@ function Form({ current }: { current?: Supply }) {
       />
       <NumberField
         label="Beri tahu bila sisa"
+        placeholder="5"
         icon={TriangleAlert}
         decimals={2}
         required

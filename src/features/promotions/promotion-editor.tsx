@@ -132,6 +132,7 @@ function PromotionForm({
         <NumberField
           key="percent"
           label="Besar potongan"
+          placeholder="10"
           icon={Percent}
           suffix="persen"
           required
@@ -142,6 +143,7 @@ function PromotionForm({
         <NumberField
           key="amount"
           label="Besar potongan"
+          placeholder="Rp5.000"
           icon={Banknote}
           prefix="Rp"
           required
@@ -251,6 +253,7 @@ function PackageForm({ current, services }: { current?: Package; services: Servi
       <div className="grid grid-cols-2 gap-2">
         <NumberField
           label="Isi paket"
+          placeholder="20"
           icon={Scale}
           suffix="kg"
           decimals={1}
@@ -260,6 +263,7 @@ function PackageForm({ current, services }: { current?: Package; services: Servi
         />
         <NumberField
           label="Harga jual"
+          placeholder="Rp140.000"
           icon={Banknote}
           prefix="Rp"
           required
@@ -269,6 +273,7 @@ function PackageForm({ current, services }: { current?: Package; services: Servi
       </div>
       <NumberField
         label="Masa berlaku"
+        placeholder="60"
         icon={Calendar}
         suffix="hari"
         required

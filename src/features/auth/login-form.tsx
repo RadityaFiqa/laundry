@@ -21,10 +21,19 @@ export function LoginForm() {
         login.mutate({ email: String(form.get("email")), password: String(form.get("password")) })
       }
     >
-      <Field label="Email" name="email" type="email" icon={Mail} autoComplete="username" required />
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        placeholder="nama@contoh.com"
+        icon={Mail}
+        autoComplete="username"
+        required
+      />
       <PasswordField
         label="Kata sandi"
         name="password"
+        placeholder="Kata sandi Anda"
         icon={Lock}
         autoComplete="current-password"
         required

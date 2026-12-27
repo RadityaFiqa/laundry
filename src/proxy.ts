@@ -6,7 +6,7 @@ const allow = createRateLimit({ limit: 60, windowMs: 60_000 });
 const isPublic = (path: string) =>
   path.startsWith("/t/") || (path.startsWith("/api/trpc/") && path.includes("feedback.submit"));
 
-const PAGE = `<!doctype html><html lang="id"><meta name="viewport" content="width=device-width"><title>Terlalu banyak permintaan</title><body style="font-family:system-ui;padding:24px"><h1>Terlalu banyak permintaan</h1><p>Tunggu satu menit, lalu buka lagi tautannya.</p>`;
+const PAGE = `<!doctype html><html lang="id"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>Terlalu banyak permintaan</title><body style="font-family:system-ui;padding:24px"><h1>Terlalu banyak permintaan</h1><p>Tunggu satu menit, lalu buka lagi tautannya.</p>`;
 
 function contentSecurityPolicy(nonce: string) {
   // React needs eval for its error messages, in development only.

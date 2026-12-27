@@ -41,8 +41,24 @@ export function NewEmployeeForm() {
         });
       }}
     >
-      <Field label="Nama" name="name" icon={User} maxLength={80} autoComplete="off" required />
-      <Field label="Email" name="email" type="email" icon={Mail} autoComplete="off" required />
+      <Field
+        label="Nama"
+        name="name"
+        placeholder="Wati"
+        icon={User}
+        maxLength={80}
+        autoComplete="off"
+        required
+      />
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        placeholder="nama@contoh.com"
+        icon={Mail}
+        autoComplete="off"
+        required
+      />
       <RolePicker defaultValue="cashier" />
       <FormError message={errorMessage(create.error)} />
       <ActionBar>

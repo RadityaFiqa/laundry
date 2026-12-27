@@ -33,11 +33,37 @@ export function RegisterBusinessForm() {
         });
       })}
     >
-      <Field label="Nama laundry" name="businessName" autoComplete="organization" required />
-      <Field label="Nama cabang pertama" name="shopName" defaultValue="Pusat" required />
-      <Field label="WhatsApp cabang" name="whatsapp" type="tel" inputMode="tel" required />
-      <Field label="Nama Anda" name="name" autoComplete="name" required />
-      <Field label="Email" name="email" type="email" autoComplete="username" required />
+      <Field
+        label="Nama laundry"
+        name="businessName"
+        placeholder="Laundry Bersih"
+        autoComplete="organization"
+        required
+      />
+      <Field
+        label="Nama cabang pertama"
+        name="shopName"
+        placeholder="Cabang Melati"
+        defaultValue="Pusat"
+        required
+      />
+      <Field
+        label="WhatsApp cabang"
+        name="whatsapp"
+        placeholder="0812-0000-0000"
+        type="tel"
+        inputMode="tel"
+        required
+      />
+      <Field label="Nama Anda" name="name" placeholder="Raka" autoComplete="name" required />
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        placeholder="nama@contoh.com"
+        autoComplete="username"
+        required
+      />
       <FormError message={errorMessage(register.error)} />
       <Button type="submit" disabled={register.isPending}>
         Daftarkan laundry

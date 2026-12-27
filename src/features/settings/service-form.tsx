@@ -61,6 +61,7 @@ function Form({ current }: { current?: Service }) {
       />
       <NumberField
         label="Harga"
+        placeholder="Rp8.000"
         icon={Banknote}
         prefix="Rp"
         required
@@ -70,6 +71,7 @@ function Form({ current }: { current?: Service }) {
       />
       <NumberField
         label="Lama pengerjaan"
+        placeholder="2"
         icon={Clock}
         suffix="hari"
         required

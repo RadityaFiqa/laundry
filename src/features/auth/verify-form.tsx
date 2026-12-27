@@ -63,6 +63,7 @@ export function VerifyForm() {
           key="recovery"
           label="Kode cadangan"
           name="code"
+          placeholder="XXXXX-XXXXX"
           autoCapitalize="characters"
           autoComplete="off"
           help="Tiap kode hanya bisa dipakai sekali."

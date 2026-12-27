@@ -45,6 +45,7 @@ function EditForm({ customer, onDone }: { customer: Customer; onDone: () => void
       <Field
         label="Nama"
         name="name"
+        placeholder="Nama panggilan sudah cukup"
         icon={User}
         defaultValue={customer.name}
         autoComplete="off"
@@ -54,6 +55,7 @@ function EditForm({ customer, onDone }: { customer: Customer; onDone: () => void
       <Field
         label="Nomor WhatsApp"
         name="whatsapp"
+        placeholder="0812-0000-0000"
         type="tel"
         icon={Phone}
         defaultValue={formatPhone(customer.whatsapp)}

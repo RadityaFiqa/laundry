@@ -48,6 +48,7 @@ Kurung siku yang belum saya ganti dipakai sebagai nilai awal yang bisa diubah di
 - Nama cabang tampil di atas layar dan membuka pilihan cabang.
 
 Bila database masih versi satu toko dan sudah berisi data:
+
 - Tulis migrasi baru yang memindahkannya: toko lama menjadi satu laundry dengan satu cabang, semua data lama menjadi milik cabang itu, dan semua karyawan lama ditugaskan ke sana. Isi dulu kolom barunya, baru jadikan wajib.
 - Nomor nota, tautan lacak, label QR, dan voucher lama harus tetap berlaku.
 - Coba migrasinya pada salinan database. Bandingkan jumlah nota, total pembayaran, piutang, sisa stok, dan sisa kuota sebelum dan sesudahnya. Semuanya harus sama.
@@ -56,20 +57,24 @@ Bila database masih versi satu toko dan sudah berisi data:
 # B. Pendaftaran dan akun (layar 1, 33, 50 sampai 58)
 
 Daftarkan laundry (/register)
+
 - Isian: nama laundry, nama dan nomor WhatsApp cabang pertama, nama Pemilik, dan email.
 - Kata sandi dibuat dari tautan yang dikirim ke email itu. Laundry, cabang, dan akun Pemilik dibuat dalam satu transaksi.
 - Satu email hanya untuk satu laundry. Jawaban halaman selalu sama, terdaftar atau tidak.
 
 Karyawan bergabung (/join/[code])
+
 - Karyawan membuka tautan dari Pemilik, lalu mengisi nama, email, dan kata sandi. Akunnya belum bisa dipakai sebelum disetujui.
 - Pemilik memilih peran dan cabang, atau menolak. Pemilik bisa menutup pendaftaran dan mengganti tautannya.
 
 Reset kata sandi (/forgot-password dan /set-password)
+
 - Tautan dikirim lewat email, atau dibuatkan Pemilik untuk karyawannya.
 - Berlaku 30 menit dan sekali pakai. Lewat email paling banyak 3 per jam untuk satu akun. Simpan hanya hash-nya, dan taruh rahasianya setelah tanda # di alamat.
 - Setelah kata sandi diganti, semua sesi akun itu berakhir.
 
 Kelola akun
+
 - Setiap orang bisa mengganti kata sandi, melihat HP yang sedang masuk, dan mengeluarkan salah satunya.
 - Pemilik bisa mengubah peran dan cabang karyawan atau menonaktifkannya. Sesi akun yang dinonaktifkan langsung berakhir. Pemilik terakhir tidak bisa dinonaktifkan atau diturunkan perannya.
 - Batasi percobaan masuk, pendaftaran, dan reset per alamat IP. Hapus pendaftaran yang tidak diselesaikan setelah 7 hari.
@@ -105,6 +110,7 @@ Kelola akun
 - Halaman lacak menampilkan sisa paket pelanggan itu.
 
 Skema saat membuat nota:
+
 1. Pelanggan yang punya paket langsung terlihat sisa kuotanya setelah dipilih.
 2. Berat untuk layanan yang sesuai memotong kuota, dari paket yang paling dulu berakhir.
 3. Kuota cukup: bagian itu tidak ditagih lagi.

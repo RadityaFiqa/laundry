@@ -41,7 +41,15 @@ export function ReasonButton({
       }}
     >
       <p className="text-[15px]">{question}</p>
-      <Field label="Alasan" name="reason" required minLength={3} maxLength={200} autoFocus />
+      <Field
+        label="Alasan"
+        name="reason"
+        placeholder="Misalnya salah timbang"
+        required
+        minLength={3}
+        maxLength={200}
+        autoFocus
+      />
       <div className="grid grid-cols-2 gap-2">
         <Button size="md" variant="secondary" onClick={() => setAsking(false)}>
           Batal

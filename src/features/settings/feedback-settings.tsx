@@ -47,6 +47,7 @@ function Form({ shop }: { shop: ShopSettings }) {
       <div className="grid grid-cols-2 gap-2">
         <NumberField
           label="Diskon"
+          placeholder="Rp5.000"
           icon={Banknote}
           prefix="Rp"
           required={enabled}
@@ -55,6 +56,7 @@ function Form({ shop }: { shop: ShopSettings }) {
         />
         <NumberField
           label="Berlaku"
+          placeholder="30"
           icon={Calendar}
           suffix="hari"
           required={enabled}

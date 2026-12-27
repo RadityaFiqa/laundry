@@ -57,7 +57,7 @@ export function FeedbackForm({ code }: { code: string }) {
               <Star
                 aria-hidden
                 size={42}
-                className={cn("text-text", value <= rating && "fill-highlight")}
+                className={cn("text-text", value <= rating && "fill-star")}
               />
             </label>
           ))}

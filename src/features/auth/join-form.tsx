@@ -32,11 +32,19 @@ export function JoinForm({ joinCode }: { joinCode: string }) {
         }),
       )}
     >
-      <Field label="Nama" name="name" autoComplete="name" required />
-      <Field label="Email" name="email" type="email" autoComplete="username" required />
+      <Field label="Nama" name="name" placeholder="Wati" autoComplete="name" required />
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        placeholder="nama@contoh.com"
+        autoComplete="username"
+        required
+      />
       <Field
         label="Kata sandi, minimal 10 karakter"
         name="password"
+        placeholder="Minimal 10 huruf atau angka"
         type="password"
         autoComplete="new-password"
         minLength={10}

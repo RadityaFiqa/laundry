@@ -1,10 +1,13 @@
+import { cookies } from "next/headers";
 import { LogoutButton } from "@/features/auth/logout-button";
+import { ThemePicker } from "@/features/settings/theme-picker";
 import { BottomNav } from "@/features/shell/bottom-nav";
 import { listServices } from "@/modules/catalog";
 import { type Employee, listEmployees } from "@/modules/identity";
 import { getShopSettings } from "@/modules/shop";
 import { requirePageEmployee } from "@/server/http/session";
 import { formatRupiah } from "@/shared/lib/format";
+import { THEME_COOKIE, themeSchema } from "@/shared/lib/theme";
 import { LinkList } from "@/shared/ui/link-list";
 import { Screen } from "@/shared/ui/screen";
 
@@ -71,6 +74,9 @@ export default async function SettingsPage() {
       ) : (
         <LinkList items={[SECURITY, PRINTER]} />
       )}
+      <ThemePicker
+        initial={themeSchema.safeParse((await cookies()).get(THEME_COOKIE)?.value).data}
+      />
       <LogoutButton />
       <p className="font-medium text-[13px] text-text-muted">
         Toko sudah tutup? Jangan lupa keluar sebelum pulang.

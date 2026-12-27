@@ -222,7 +222,7 @@ export function ScanScreen({ canPay }: { canPay: boolean }) {
   };
   const problem = read.error ?? cameraError;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 bg-text text-on-primary">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 bg-camera text-on-primary">
       <header className="flex items-center px-3 pt-2">
         <Link
           href="/orders"
@@ -250,7 +250,7 @@ export function ScanScreen({ canPay }: { canPay: boolean }) {
           ) : null}
           <button
             type="button"
-            className="min-h-12 cursor-pointer px-4 font-semibold text-[15px] text-sky"
+            className="min-h-12 cursor-pointer px-4 font-semibold text-[15px] text-on-primary underline"
             onClick={() => setTyping(true)}
           >
             Ketik nomor nota

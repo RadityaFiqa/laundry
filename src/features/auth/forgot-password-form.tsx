@@ -25,7 +25,14 @@ export function ForgotPasswordForm() {
       className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
       onSubmit={onSubmit((data) => request.mutate({ email: String(data.get("email")) }))}
     >
-      <Field label="Email" name="email" type="email" autoComplete="username" required />
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        placeholder="nama@contoh.com"
+        autoComplete="username"
+        required
+      />
       <FormError message={errorMessage(request.error)} />
       <Button type="submit" disabled={request.isPending}>
         Kirim tautan

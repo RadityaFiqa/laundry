@@ -34,6 +34,7 @@ export function ChangePasswordForm() {
       <PasswordField
         label="Kata sandi baru"
         name="password"
+        placeholder="Minimal 10 huruf atau angka"
         icon={Lock}
         autoComplete="new-password"
         minLength={PASSWORD_MIN_LENGTH}
@@ -43,6 +44,7 @@ export function ChangePasswordForm() {
       <PasswordField
         label="Ulangi kata sandi baru"
         name="repeat"
+        placeholder="Ketik sekali lagi"
         icon={Lock}
         autoComplete="new-password"
         required

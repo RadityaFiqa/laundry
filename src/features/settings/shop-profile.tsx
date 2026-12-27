@@ -41,6 +41,7 @@ function Form({ shop }: { shop: ShopSettings }) {
       <Field
         label="Nama toko"
         name="name"
+        placeholder="Laundry Bersih"
         icon={Store}
         defaultValue={shop.name}
         maxLength={40}
@@ -49,6 +50,7 @@ function Form({ shop }: { shop: ShopSettings }) {
       <Field
         label="WhatsApp toko"
         name="whatsapp"
+        placeholder="0812-0000-0000"
         type="tel"
         icon={Phone}
         defaultValue={formatPhone(shop.whatsapp)}
@@ -58,6 +60,7 @@ function Form({ shop }: { shop: ShopSettings }) {
       <Field
         label="Alamat"
         name="address"
+        placeholder="Jl. Melati No. 5"
         icon={MapPin}
         defaultValue={shop.address ?? ""}
         maxLength={200}
@@ -73,6 +76,7 @@ function Form({ shop }: { shop: ShopSettings }) {
       <Field
         label="Rak"
         name="shelves"
+        placeholder="A1, A2, B1"
         defaultValue={shop.shelves.join(", ")}
         required
         help="Pisahkan dengan koma, misalnya A1, A2, B1."

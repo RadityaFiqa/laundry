@@ -71,6 +71,7 @@ export function ExpenseForm({ today, back }: { today: Day; back: "/expenses" | "
       />
       <NumberField
         label="Jumlah uang"
+        placeholder="Rp360.000"
         icon={Banknote}
         prefix="Rp"
         required
@@ -97,6 +98,7 @@ export function ExpenseForm({ today, back }: { today: Day; back: "/expenses" | "
             {supply && (
               <NumberField
                 label="Banyaknya"
+                placeholder="20"
                 icon={Scale}
                 suffix={supply.unit}
                 decimals={2}

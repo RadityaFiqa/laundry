@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/shared/lib/cn";
 
 const VARIANTS = {
-  primary: "bg-primary text-on-primary active:bg-primary-pressed",
+  primary: "bg-primary text-on-primary active:brightness-90",
   secondary: "bg-surface-blue text-primary-pressed",
   outline: "border border-border-control bg-surface text-text",
   danger: "border border-status-alert bg-surface text-status-alert",

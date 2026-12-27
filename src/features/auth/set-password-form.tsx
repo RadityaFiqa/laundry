@@ -33,6 +33,7 @@ export function SetPasswordForm() {
       <Field
         label="Kata sandi, minimal 10 karakter"
         name="password"
+        placeholder="Minimal 10 huruf atau angka"
         type="password"
         autoComplete="new-password"
         minLength={10}
