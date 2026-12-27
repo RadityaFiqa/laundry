@@ -1,12 +1,9 @@
-/**
- * Starting data for the shop. Address, number, hours, and prices are EXAMPLES: change them here
- * before `pnpm run shop:setup`, or later in the app under Pengaturan.
- */
+import { DEFAULT_HOURS } from "@/modules/shops/domain";
+
+/** Example data for development and tests. Real laundries fill this in when they register. */
 export const SHOP = {
-  name: "LaundryKu",
   address: "Jl. Contoh No. 1, Jakarta",
   whatsapp: "6280000000000",
-  openingHours: "Setiap hari, 08.00 - 20.00",
   timeZone: "Asia/Jakarta",
   googleReviewUrl: "https://www.google.com/maps",
   feedbackVoucherEnabled: true,
@@ -24,6 +21,4 @@ export const SERVICES = [
   { name: "Sepatu", unit: "pair", price: 35_000, turnaroundDays: 3 },
 ] as const;
 
-/** Later rows get a later time, so lists keep this order. */
-export const serviceRows = () =>
-  SERVICES.map((service, index) => ({ ...service, createdAt: new Date(Date.now() + index) }));
+export const HOURS = DEFAULT_HOURS;

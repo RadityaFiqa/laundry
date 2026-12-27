@@ -22,6 +22,24 @@ export const dashboardSchema = z.object({
 });
 export type Dashboard = z.infer<typeof dashboardSchema>;
 
+/** Every branch of the laundry, with the totals on top. */
+export const allShopsSchema = z.object({
+  income: z.int(),
+  newOrders: z.int(),
+  receivable: z.int(),
+  expense: z.int(),
+  shops: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string(),
+      income: z.int(),
+      newOrders: z.int(),
+      attention: z.object({ late: z.int(), held: z.int(), ready: z.int() }),
+    }),
+  ),
+});
+export type AllShops = z.infer<typeof allShopsSchema>;
+
 /** Laundry by the kilo has its own line. Everything counted per piece shares one. */
 export const incomeGroupSchema = z.object({
   kind: z.enum(["kilo", "piece", "package"]),

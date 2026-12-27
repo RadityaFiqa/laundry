@@ -1,11 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
-import { addOrder, fakePrinter, printed, stateOf } from "./helpers";
+import { addOrder, at, fakePrinter, printed, stateOf } from "./helpers";
 
 async function choose(page: Page, name: string, keys: string[], save: string) {
   await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
   for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
   await page.getByRole("button", { name: save }).click();
-  await expect(page).toHaveURL("/orders/new");
+  await expect(page).toHaveURL(at("/orders/new"));
 }
 
 test.describe(() => {
@@ -14,7 +14,7 @@ test.describe(() => {
     page,
   }) => {
     await fakePrinter(page);
-    await page.goto("/orders");
+    await page.goto(at("/orders"));
     await page.getByRole("link", { name: "Nota baru" }).click();
     await page.getByRole("link", { name: /Pilih pelanggan/ }).click();
     await page.getByLabel("Nama", { exact: true }).fill("Bu Tini");
@@ -58,11 +58,11 @@ test.describe(() => {
   test.use({ storageState: stateOf("owner") });
   test("moves laundry to a shelf and hands it over for the balance", async ({ page }) => {
     await fakePrinter(page);
-    await page.goto("/orders");
+    await page.goto(at("/orders"));
     await page.context().route("https://wa.me/**", (route) => route.fulfill({ body: "WhatsApp" }));
     const order = await addOrder(page);
 
-    await page.goto(`/orders/${order.id}`);
+    await page.goto(at(`/orders/${order.id}`));
     await page.getByText("Lewati tahap").click();
     await page.getByRole("button", { name: "Dikemas" }).click();
     await page.getByRole("link", { name: "Tandai siap" }).click();
@@ -70,7 +70,7 @@ test.describe(() => {
     const popup = page.waitForEvent("popup");
     await page.getByRole("button", { name: "Tandai siap, buka WhatsApp" }).click();
     expect((await popup).url()).toContain("sudah%20siap%20diambil");
-    await expect(page).toHaveURL("/orders");
+    await expect(page).toHaveURL(at("/orders"));
 
     await page.getByRole("link", { name: "Pindai label" }).click();
     await page.getByRole("button", { name: "Ketik nomor nota" }).click();
@@ -86,7 +86,7 @@ test.describe(() => {
     await page.getByRole("button", { name: "Cetak bukti lunas" }).click();
     await expect.poll(() => printed(page)).toContain("LUNAS");
 
-    await page.goto(`/orders/${order.id}`);
+    await page.goto(at(`/orders/${order.id}`));
     await page.getByRole("button", { name: "Batalkan nota" }).click();
     await page.getByLabel("Alasan").fill("Salah catat");
     await page.getByRole("button", { name: "Batalkan nota" }).click();
@@ -97,7 +97,7 @@ test.describe(() => {
 test.describe(() => {
   test.use({ storageState: stateOf("operator") });
   test("moves several orders and names the one that is held", async ({ page }) => {
-    await page.goto("/orders");
+    await page.goto(at("/orders"));
     await expect(page.getByRole("link", { name: "Nota baru" })).toHaveCount(0);
     await page.getByRole("link", { name: "Pilih beberapa" }).click();
     await page.getByText("Dicuci", { exact: true }).click();
@@ -113,9 +113,9 @@ test.describe(() => {
 test.describe(() => {
   test.use({ storageState: stateOf("cashier") });
   test("explains a dropped connection and keeps the order", async ({ page, context }) => {
-    await page.goto("/orders");
+    await page.goto(at("/orders"));
     const order = await addOrder(page);
-    await page.goto(`/orders/${order.id}`);
+    await page.goto(at(`/orders/${order.id}`));
     await context.setOffline(true);
     await page.getByRole("button", { name: "Lanjut ke Dicuci" }).click();
     await expect(page.getByText("Koneksi terputus. Coba lagi sebentar lagi.")).toBeVisible();

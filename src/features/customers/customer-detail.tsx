@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Pencil, Phone, User } from "lucide-react";
+import { Pencil, Phone, User } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Customer } from "@/modules/customers/contract";
@@ -10,6 +10,7 @@ import { useTRPC } from "@/shared/api/trpc";
 import { dayOf } from "@/shared/lib/dates";
 import { formatDay, formatLongDate, formatNumber, formatQuantity } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
 import { Field, FormError } from "@/shared/ui/field";
@@ -18,6 +19,7 @@ import { StatusChip } from "@/shared/ui/status-chip";
 import { awayText, PURCHASE_STATE_LABEL } from "./labels";
 
 function EditForm({ customer, onDone }: { customer: Customer; onDone: () => void }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const save = useMutation(
@@ -36,6 +38,7 @@ function EditForm({ customer, onDone }: { customer: Customer; onDone: () => void
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         save.mutate({
+          shop,
           id: customer.id,
           name: String(form.get("name")),
           whatsapp: String(form.get("whatsapp")),
@@ -79,6 +82,7 @@ function EditForm({ customer, onDone }: { customer: Customer; onDone: () => void
 }
 
 function PurchaseCard({ purchase, timeZone }: { purchase: PackagePurchase; timeZone: string }) {
+  const { path } = useShop();
   const { name, serviceName, quantity, remaining, expiresAt, state, usages } = purchase;
   const until = formatLongDate(dayOf(new Date(expiresAt), timeZone));
   return (
@@ -108,7 +112,7 @@ function PurchaseCard({ purchase, timeZone }: { purchase: PackagePurchase; timeZ
         {usages.map((usage) => (
           <li key={usage.orderId} className="border-border border-t">
             <Link
-              href={`/orders/${usage.orderId}`}
+              href={path(`/orders/${usage.orderId}`)}
               className="flex min-h-12 items-center justify-between gap-3 text-[15px]"
             >
               <span className="text-text-muted">
@@ -122,7 +126,7 @@ function PurchaseCard({ purchase, timeZone }: { purchase: PackagePurchase; timeZ
         ))}
         <li className="border-border border-t">
           <Link
-            href={`/orders/${purchase.orderId}`}
+            href={path(`/orders/${purchase.orderId}`)}
             className="flex min-h-12 items-center text-[15px] text-primary-pressed"
           >
             Nota pembelian, {formatDay(dayOf(new Date(purchase.soldAt), timeZone))}
@@ -134,8 +138,9 @@ function PurchaseCard({ purchase, timeZone }: { purchase: PackagePurchase; timeZ
 }
 
 export function CustomerDetail({ id }: { id: string }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
-  const query = useQuery(trpc.customers.detail.queryOptions({ id }));
+  const query = useQuery(trpc.customers.detail.queryOptions({ shop, id }));
   const [editing, setEditing] = useState(false);
   if (!query.data) return <LoadState query={query} loading="Memuat pelanggan..." />;
   const customer = query.data;
@@ -157,12 +162,6 @@ export function CustomerDetail({ id }: { id: string }) {
           Ubah
         </Button>
       </Card>
-      {customer.canRemind && (
-        <ButtonLink size="md" variant="secondary" href={`/customers/${id}/remind`}>
-          <MessageCircle aria-hidden size={20} />
-          Ingatkan lewat WhatsApp
-        </ButtonLink>
-      )}
       <h2 className="font-semibold text-lg">Paket prabayar</h2>
       {customer.packages.length === 0 ? (
         <p className="text-[15px] text-text-muted">Belum pernah membeli paket.</p>
@@ -172,7 +171,7 @@ export function CustomerDetail({ id }: { id: string }) {
         ))
       )}
       <ActionBar>
-        <ButtonLink href={`/customers/packages/new?customer=${id}`}>Tambah paket</ButtonLink>
+        <ButtonLink href={path(`/customers/packages/new?customer=${id}`)}>Tambah paket</ButtonLink>
       </ActionBar>
     </>
   );

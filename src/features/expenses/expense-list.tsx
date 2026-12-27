@@ -9,6 +9,7 @@ import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
 import type { Day } from "@/shared/lib/dates";
 import { formatRupiah, formatShortDate } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { ShareList } from "@/shared/ui/bar-chart";
 import { ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
@@ -18,9 +19,10 @@ import { ActionBar, Card } from "@/shared/ui/screen";
 import { EXPENSE_CATEGORY_LABEL } from "./labels";
 
 export function ExpenseList({ period, today }: { period: Period; today: Day }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const query = useQuery(trpc.expenses.list.queryOptions(period));
+  const query = useQuery(trpc.expenses.list.queryOptions({ shop, ...period }));
   const [filter, setFilter] = useState<ExpenseCategory | "all">("all");
   const cancel = useMutation(
     trpc.expenses.void.mutationOptions({ onSettled: () => queryClient.invalidateQueries() }),
@@ -107,7 +109,7 @@ export function ExpenseList({ period, today }: { period: Period; today: Day }) {
                     question="Pengeluaran ini tidak dihitung lagi di laporan."
                     confirm="Batalkan"
                     disabled={cancel.isPending}
-                    onConfirm={(reason) => cancel.mutate({ id: row.id, reason })}
+                    onConfirm={(reason) => cancel.mutate({ shop, id: row.id, reason })}
                   >
                     Batalkan pengeluaran
                   </ReasonButton>
@@ -118,7 +120,7 @@ export function ExpenseList({ period, today }: { period: Period; today: Day }) {
         </>
       )}
       <ActionBar>
-        <ButtonLink href="/expenses/new">Catat pengeluaran</ButtonLink>
+        <ButtonLink href={path("/expenses/new")}>Catat pengeluaran</ButtonLink>
       </ActionBar>
     </>
   );

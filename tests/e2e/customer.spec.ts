@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addOrder, completeOrder, stateOf } from "./helpers";
+import { addOrder, at, completeOrder, stateOf } from "./helpers";
 
 test.use({ storageState: stateOf("owner") });
 
@@ -7,7 +7,7 @@ test("shows the customer their laundry, takes feedback, and gives the discount",
   page,
   browser,
 }) => {
-  await page.goto("/orders");
+  await page.goto(at("/orders"));
   const order = await addOrder(page);
   const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const phone = await context.newPage();
@@ -22,7 +22,7 @@ test("shows the customer their laundry, takes feedback, and gives the discount",
   await expect(phone.getByText("Feedback bisa diisi setelah cucian Anda terima.")).toBeVisible();
 
   await completeOrder(page, order.id, 24_000);
-  await page.goto(`/orders/${order.id}/completed`);
+  await page.goto(at(`/orders/${order.id}/completed`));
   const message = await page
     .getByRole("link", { name: "Kirim pesan selesai" })
     .getAttribute("href");
@@ -44,7 +44,7 @@ test("shows the customer their laundry, takes feedback, and gives the discount",
   await phone.goto(`${order.trackingUrl}/feedback`);
   await expect(phone).toHaveURL(/sent$/);
 
-  await page.goto("/feedback");
+  await page.goto(at("/feedback"));
   await page.getByText("Perlu dihubungi", { exact: true }).first().click();
   await expect(page.getByText("Masih ada noda di kerah.")).toBeVisible();
   await page.getByRole("button", { name: "Sudah dihubungi" }).click();
@@ -52,7 +52,7 @@ test("shows the customer their laundry, takes feedback, and gives the discount",
   await context.close();
 
   // The discount appears by itself on the next order, and can be taken off.
-  await page.goto("/orders/new/customer");
+  await page.goto(at("/orders/new/customer"));
   await page.getByLabel("Cari pelanggan").fill("Rina");
   await page.getByRole("button", { name: /Rina/ }).click();
   await page.getByRole("link", { name: /^Cuci setrika/ }).click();
@@ -82,7 +82,7 @@ test("tells nothing about unknown codes and slows down guessing", async ({ reque
 });
 
 test("creates a package and a discount", async ({ page }) => {
-  await page.goto("/promotions/new");
+  await page.goto(at("/promotions/new"));
   await page.getByText("Paket prabayar", { exact: true }).click();
   await page.getByLabel("Nama").fill("Paket 50 kilo");
   await page.getByLabel("Isi paket").fill("50");
@@ -108,7 +108,7 @@ test("creates a package and a discount", async ({ page }) => {
 test("sells a package to a new customer, counts the income, and shows the quota", async ({
   page,
 }) => {
-  await page.goto("/orders");
+  await page.goto(at("/orders"));
   await page.getByRole("link", { name: "Pelanggan", exact: true }).click();
   await page.getByRole("link", { name: "Tambah pelanggan paket" }).click();
   await page.getByLabel("Nama", { exact: true }).fill("Bu Kartika");
@@ -130,26 +130,6 @@ test("sells a package to a new customer, counts the income, and shows the quota"
   await page.getByRole("button", { name: "Simpan" }).click();
   await expect(page.getByRole("heading", { name: "Ibu Kartika" })).toBeVisible();
 
-  await page.goto("/reports");
+  await page.goto(at("/reports"));
   await expect(page.getByText(/^Paket prabayar/)).toBeVisible();
-});
-
-test("reminds a customer who stayed away, with a promo", async ({ page, context }) => {
-  await context.route("https://wa.me/**", (route) => route.fulfill({ body: "WhatsApp" }));
-  await page.goto("/customers");
-  await page.getByText("Lama tidak cuci", { exact: true }).click();
-  await page.getByText("90 hari", { exact: true }).click();
-  await expect(page.getByText(/^Tidak ada\./)).toBeVisible();
-  await page.getByText("30 hari", { exact: true }).click();
-  await page.getByRole("link", { name: /Bu Wulan.*Ingatkan/ }).click();
-  await expect(page.getByText(/^Halo Bu Wulan/)).toBeVisible();
-  await page.getByRole("radio", { name: /Akhir tahun 10%/ }).check();
-  await expect(page.getByText(/diskon 10%/)).toBeVisible();
-  const opened = context.waitForEvent("page");
-  await page.getByRole("button", { name: "Buka WhatsApp" }).click();
-  const whatsapp = await opened;
-  await whatsapp.waitForURL(/wa\.me/);
-  expect(decodeURIComponent(whatsapp.url())).toContain("628110000099?text=Halo Bu Wulan");
-  await expect(page).toHaveURL(/show=lapsed/);
-  await expect(page.getByRole("link", { name: /Bu Wulan.*terakhir/ })).toBeVisible();
 });

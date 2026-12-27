@@ -1,6 +1,7 @@
 import "server-only";
 import { initTRPC, TRPCError } from "@trpc/server";
-import { ZodError } from "zod";
+import { ZodError, z } from "zod";
+import { enterShop } from "@/modules/identity";
 import { AppError, type ErrorCode } from "@/shared/lib/app-error";
 import { requireEmployee } from "../http/session";
 import { logError } from "../log";
@@ -59,3 +60,10 @@ export const router = t.router;
 export const publicProcedure = t.procedure.use(errors);
 /** The default. Roles are checked again inside each service. */
 export const employeeProcedure = publicProcedure.use(signedIn);
+
+/** For everything that belongs to one branch. The actor it passes on is bound to that branch. */
+export const shopProcedure = employeeProcedure
+  .input(z.object({ shop: z.string().max(20) }))
+  .use(async ({ ctx, input, next }) =>
+    next({ ctx: { actor: await enterShop(ctx.actor, input.shop) } }),
+  );

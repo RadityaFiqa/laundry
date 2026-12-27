@@ -3,6 +3,7 @@ import { z } from "zod";
 import { customerSchema } from "@/modules/customers/contract";
 import { benefitInput } from "@/modules/promotions/contract";
 import { createStoredValue, useStoredValue } from "@/shared/lib/stored-value";
+import { useShop } from "@/shared/lib/use-shop";
 
 /** The order being written. It survives a reload, and holds no prices: those come from the server. */
 const draftSchema = z.object({
@@ -22,10 +23,17 @@ const draftSchema = z.object({
 export type Draft = z.infer<typeof draftSchema>;
 export type DraftItem = Draft["items"][number];
 
-const store = createStoredValue(
-  "laundryku.draft-order",
-  (value) => draftSchema.safeParse(value).data ?? null,
-);
+const KEY = "laundryku.draft-order";
+const stores = new Map<string, ReturnType<typeof createDraftStore>>();
+const createDraftStore = (shop: string) =>
+  createStoredValue(`${KEY}.${shop}`, (value) => draftSchema.safeParse(value).data ?? null);
+
+/** One draft per branch, because services, prices, and customers differ between them. */
+function storeOf(shop: string) {
+  const store = stores.get(shop) ?? createDraftStore(shop);
+  stores.set(shop, store);
+  return store;
+}
 
 /** Both ids are made here, on the phone, so a repeated save cannot store the order twice. */
 const emptyDraft = (): Draft => ({
@@ -40,18 +48,20 @@ const emptyDraft = (): Draft => ({
   notes: "",
 });
 
-export const useDraft = () => useStoredValue(store);
-export const clearDraft = () => store.write(null);
-export const updateDraft = (changes: Partial<Draft>) =>
-  store.write({ ...(store.read() ?? emptyDraft()), ...changes });
+export function useDraft() {
+  return useStoredValue(storeOf(useShop().shop));
+}
+export const clearDraft = (shop: string) => storeOf(shop).write(null);
+export const updateDraft = (shop: string, changes: Partial<Draft>) =>
+  storeOf(shop).write({ ...(storeOf(shop).read() ?? emptyDraft()), ...changes });
 
 /** Zero removes the line. A benefit is chosen again when the contents change. */
-export function setItem(item: DraftItem) {
-  const items = store.read()?.items ?? [];
+export function setItem(shop: string, item: DraftItem) {
+  const items = storeOf(shop).read()?.items ?? [];
   const index = items.findIndex((row) => row.id === item.id);
   const next =
     index < 0 ? [...items, item] : items.map((row, position) => (position === index ? item : row));
-  updateDraft({
+  updateDraft(shop, {
     items: next.filter((row) => row.quantity > 0),
     benefit: null,
     benefitChosen: false,
@@ -60,8 +70,19 @@ export function setItem(item: DraftItem) {
 }
 
 /** Called when an order turns out to be stored. */
-export function clearDraftOf(orderId: string) {
-  if (store.read()?.id === orderId) clearDraft();
+export function clearDraftOf(shop: string, orderId: string) {
+  if (storeOf(shop).read()?.id === orderId) clearDraft(shop);
+}
+
+/** Drafts hold a customer's name and number, so none stays behind after signing out. */
+export function clearAllDrafts() {
+  for (const shop of stores.keys()) clearDraft(shop);
+  try {
+    for (const key of Object.keys(window.localStorage))
+      if (key.startsWith(KEY)) window.localStorage.removeItem(key);
+  } catch {
+    // Storage is switched off, so there is nothing to remove.
+  }
 }
 
 export const draftToQuote = (draft: Draft) => ({

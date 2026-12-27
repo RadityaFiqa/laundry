@@ -10,10 +10,8 @@ import { Field, FormError, PasswordField } from "@/shared/ui/field";
 export function LoginForm() {
   const trpc = useTRPC();
   const router = useRouter();
-  // The orders page sends people on to whichever step they still have to finish.
-  const login = useMutation(
-    trpc.auth.login.mutationOptions({ onSuccess: () => router.push("/orders") }),
-  );
+  // The first page sends people on to whichever step they still have to finish.
+  const login = useMutation(trpc.auth.login.mutationOptions({ onSuccess: () => router.push("/") }));
   return (
     <form
       className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
@@ -25,7 +23,7 @@ export function LoginForm() {
         label="Email"
         name="email"
         type="email"
-        placeholder="nama@contoh.com"
+        placeholder="nama@contoh.id"
         icon={Mail}
         autoComplete="username"
         required

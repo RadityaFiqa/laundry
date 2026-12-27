@@ -10,6 +10,7 @@ import { useTRPC } from "@/shared/api/trpc";
 import { formatQuantity, formatRupiah } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
 import { createStoredValue } from "@/shared/lib/stored-value";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState, Notice } from "@/shared/ui/feedback";
 import { FormError } from "@/shared/ui/field";
@@ -38,18 +39,19 @@ function idsFor(customerId: string, packageId: string) {
 }
 
 function SaleForm({ customerId }: { customerId: string }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const customer = useQuery(trpc.customers.detail.queryOptions({ id: customerId }));
-  const packages = useQuery(trpc.promotions.packagesForSale.queryOptions());
+  const customer = useQuery(trpc.customers.detail.queryOptions({ shop, id: customerId }));
+  const packages = useQuery(trpc.promotions.packagesForSale.queryOptions({ shop }));
   const [packageId, setPackageId] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const sell = useMutation(
     trpc.orders.create.mutationOptions({
       onSuccess: (order) => {
         pendingSale.write(null);
-        queryClient.setQueryData(trpc.orders.detail.queryKey({ id: order.id }), order);
+        queryClient.setQueryData(trpc.orders.detail.queryKey({ shop, id: order.id }), order);
         // The money counts as income from this moment.
         for (const queryKey of [
           trpc.customers.pathKey(),
@@ -57,7 +59,7 @@ function SaleForm({ customerId }: { customerId: string }) {
           trpc.reports.pathKey(),
         ])
           queryClient.invalidateQueries({ queryKey });
-        router.replace(`/orders/${order.id}/saved`);
+        router.replace(path(`/orders/${order.id}/saved`));
       },
       // The price may have changed in the meantime.
       onError: () => queryClient.invalidateQueries({ queryKey: trpc.promotions.pathKey() }),
@@ -71,7 +73,7 @@ function SaleForm({ customerId }: { customerId: string }) {
         <p className="text-[15px]">
           Belum ada paket yang dijual. Pemilik bisa membuatnya di Diskon dan paket.
         </p>
-        <ButtonLink variant="secondary" href={`/customers/${customerId}`}>
+        <ButtonLink variant="secondary" href={path(`/customers/${customerId}`)}>
           Kembali ke pelanggan
         </ButtonLink>
       </>
@@ -88,7 +90,7 @@ function SaleForm({ customerId }: { customerId: string }) {
             {formatPhone(customer.data.whatsapp)}
           </p>
         </div>
-        <ButtonLink size="md" variant="secondary" href="/customers/packages/new">
+        <ButtonLink size="md" variant="secondary" href={path("/customers/packages/new")}>
           Ganti
         </ButtonLink>
       </Card>
@@ -122,6 +124,7 @@ function SaleForm({ customerId }: { customerId: string }) {
             if (!chosen) return;
             const { id, paymentId } = idsFor(customerId, chosen.id);
             sell.mutate({
+              shop,
               id,
               customerId,
               items: [{ kind: "package", id: chosen.id, quantity: 1 }],
@@ -142,9 +145,12 @@ function SaleForm({ customerId }: { customerId: string }) {
 }
 
 export function SellPackage({ customerId }: { customerId: string | null }) {
+  const { path } = useShop();
   const router = useRouter();
   if (customerId) return <SaleForm key={customerId} customerId={customerId} />;
   return (
-    <CustomerPicker onChoose={({ id }) => router.push(`/customers/packages/new?customer=${id}`)} />
+    <CustomerPicker
+      onChoose={({ id }) => router.push(path(`/customers/packages/new?customer=${id}`))}
+    />
   );
 }

@@ -2,30 +2,33 @@ import "server-only";
 import { findExpenses, sumByCategory } from "@/modules/expenses";
 import type { Period } from "@/modules/expenses/contract";
 import { countFollowUp } from "@/modules/feedback";
-import { authorize, type Employee } from "@/modules/identity";
-import { getShop } from "@/modules/shop";
+import { authorize, type Employee, listShops, type ShopActor } from "@/modules/identity";
 import { db } from "@/server/db/client";
 import { addDays, dayOf, daysBetween, instantAt } from "@/shared/lib/dates";
 import { formatOrderNumber } from "@/shared/lib/order-number";
-import type { Dashboard, Report } from "./contract";
+import type { AllShops, Dashboard, Report } from "./contract";
 import { incomeByService, seriesOf } from "./domain";
 import * as repository from "./repository";
 
 const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0);
 
 /** A day runs from midnight to midnight on the shop's clock. */
-async function paymentsIn({ from, to }: Period, timeZone: string) {
+async function paymentsIn(
+  { shopId, timeZone }: Pick<ShopActor, "shopId" | "timeZone">,
+  { from, to }: Period,
+) {
   const rows = await repository.listPayments(
     db(),
+    shopId,
     instantAt(from, "00:00", timeZone),
     instantAt(addDays(to, 1), "00:00", timeZone),
   );
   return rows.map((row) => ({ ...row, day: dayOf(row.paidAt, timeZone) }));
 }
 
-export async function getDashboard(actor: Employee, period: Period): Promise<Dashboard> {
+export async function getDashboard(actor: ShopActor, period: Period): Promise<Dashboard> {
   authorize(actor, "reports:read");
-  const { timeZone } = await getShop();
+  const { shopId } = actor;
   const { from, to } = period;
   const days = daysBetween(from, to) + 1;
   const previous = { from: addDays(from, -days), to: addDays(from, -1) };
@@ -33,11 +36,11 @@ export async function getDashboard(actor: Employee, period: Period): Promise<Das
   const chartFrom = days === 1 ? addDays(to, -6) : from;
   const first = days === 1 ? chartFrom : previous.from;
   const [rows, newOrders, receivable, attention, feedback] = await Promise.all([
-    paymentsIn({ from: first, to }, timeZone),
-    repository.countNewOrders(db(), from, to),
-    repository.sumReceivable(db()),
-    repository.countAttention(db(), new Date()),
-    countFollowUp(),
+    paymentsIn(actor, { from: first, to }),
+    repository.countNewOrders(db(), shopId, from, to),
+    repository.sumReceivable(db(), shopId),
+    repository.countAttention(db(), shopId, new Date()),
+    countFollowUp(shopId),
   ]);
   const current = rows.filter((row) => row.day >= from);
   const byMethod = { cash: 0, qris: 0, transfer: 0 };
@@ -53,11 +56,39 @@ export async function getDashboard(actor: Employee, period: Period): Promise<Das
   };
 }
 
-async function load(period: Period) {
-  const { timeZone, name } = await getShop();
+/** The day follows the clock of each branch, like on its own dashboard. */
+export async function getAllShops(actor: Employee, period: Period): Promise<AllShops> {
+  authorize(actor, "reports:read");
+  const now = new Date();
+  const rows = await Promise.all(
+    (await listShops(actor)).map(async (shop) => {
+      const [payments, newOrders, receivable, attention, expenses] = await Promise.all([
+        paymentsIn({ shopId: shop.id, timeZone: shop.timeZone }, period),
+        repository.countNewOrders(db(), shop.id, period.from, period.to),
+        repository.sumReceivable(db(), shop.id),
+        repository.countAttention(db(), shop.id, now),
+        findExpenses(shop.id, period),
+      ]);
+      const { code, name } = shop;
+      const expense = sum(expenses);
+      return { code, name, income: sum(payments), newOrders, receivable, attention, expense };
+    }),
+  );
+  const total = (key: "income" | "newOrders" | "receivable" | "expense") =>
+    rows.reduce((all, row) => all + row[key], 0);
+  return {
+    income: total("income"),
+    newOrders: total("newOrders"),
+    receivable: total("receivable"),
+    expense: total("expense"),
+    shops: rows.map(({ receivable: _r, expense: _e, ...shop }) => shop),
+  };
+}
+
+async function load(actor: ShopActor, period: Period) {
   const [payments, expenses] = await Promise.all([
-    paymentsIn(period, timeZone),
-    findExpenses(period),
+    paymentsIn(actor, period),
+    findExpenses(actor.shopId, period),
   ]);
   const paidByOrder = new Map<string, number>();
   for (const { orderId, amount } of payments)
@@ -78,18 +109,18 @@ async function load(period: Period) {
     byService: incomeByService(paidByOrder, lines),
     byCategory: sumByCategory(expenses),
   };
-  return { report, payments, expenses, timeZone, shopName: name };
+  return { report, payments, expenses, timeZone: actor.timeZone, shopName: actor.shopName };
 }
 
-export async function getReport(actor: Employee, period: Period) {
+export async function getReport(actor: ShopActor, period: Period) {
   authorize(actor, "reports:read");
-  return (await load(period)).report;
+  return (await load(actor, period)).report;
 }
 
 /** The same numbers plus every row behind them. No customer names or phone numbers. */
-export async function getReportDetails(actor: Employee, period: Period) {
+export async function getReportDetails(actor: ShopActor, period: Period) {
   authorize(actor, "reports:read");
-  const { payments, ...rest } = await load(period);
+  const { payments, ...rest } = await load(actor, period);
   return {
     ...rest,
     payments: payments.map((row) => ({

@@ -3,19 +3,21 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type { PaymentMethod } from "@/modules/payments/contract";
 import { useTRPC } from "@/shared/api/trpc";
+import { useShop } from "@/shared/lib/use-shop";
 import { type Draft, draftToQuote } from "./draft";
 
 export function useSaveOrder() {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
   const create = useMutation(
     trpc.orders.create.mutationOptions({
       onSuccess: (order) => {
-        queryClient.setQueryData(trpc.orders.detail.queryKey({ id: order.id }), order);
-        queryClient.invalidateQueries({ queryKey: trpc.orders.board.queryKey() });
+        queryClient.setQueryData(trpc.orders.detail.queryKey({ shop, id: order.id }), order);
+        queryClient.invalidateQueries({ queryKey: trpc.orders.board.queryKey({ shop }) });
         queryClient.invalidateQueries({ queryKey: trpc.customers.pathKey() });
-        router.replace(`/orders/${order.id}/saved`);
+        router.replace(path(`/orders/${order.id}/saved`));
       },
     }),
   );
@@ -25,6 +27,7 @@ export function useSaveOrder() {
     payment: { method: PaymentMethod; amount: number } | null,
   ) =>
     create.mutate({
+      shop,
       ...draftToQuote(draft),
       id: draft.id,
       dueOn: draft.dueOn,

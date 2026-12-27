@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import type { Executor } from "@/server/db/client";
 import { services, shopOpeningHours, shopServices, shops } from "@/server/db/schema";
 import type { OpeningHours } from "./contract";
@@ -32,12 +32,46 @@ export async function copyServices(db: Executor, businessId: string, toShopId: s
         price: shopServices.price,
         turnaroundDays: shopServices.turnaroundDays,
         isActive: shopServices.isActive,
+        createdAt: sql<Date>`now()`.as("created_at"),
+        updatedAt: sql<Date>`now()`.as("updated_at"),
       })
       .from(shopServices)
       .innerJoin(shops, eq(shops.id, toShopId))
       .innerJoin(services, eq(services.id, shopServices.serviceId))
       .where(and(eq(shopServices.shopId, oldest.id), eq(services.isActive, true))),
   );
+}
+
+export async function oldestTimeZone(db: Executor, businessId: string) {
+  const [row] = await db
+    .select({ timeZone: shops.timeZone })
+    .from(shops)
+    .where(eq(shops.businessId, businessId))
+    .orderBy(asc(shops.createdAt))
+    .limit(1);
+  return row?.timeZone;
+}
+
+export async function findById(db: Executor, shopId: string) {
+  const [row] = await db.select().from(shops).where(eq(shops.id, shopId));
+  return row;
+}
+
+/** Returns false when another branch of this laundry already has the name. */
+export async function nameIsFree(db: Executor, businessId: string, name: string, except: string) {
+  const taken = await db.$count(
+    shops,
+    and(eq(shops.businessId, businessId), eq(shops.name, name), ne(shops.id, except)),
+  );
+  return taken === 0;
+}
+
+export async function update(
+  db: Executor,
+  shopId: string,
+  values: Partial<typeof shops.$inferInsert>,
+) {
+  await db.update(shops).set(values).where(eq(shops.id, shopId));
 }
 
 export async function getHours(db: Executor, shopId: string): Promise<OpeningHours> {

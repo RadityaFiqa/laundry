@@ -1,7 +1,15 @@
 import { z } from "zod";
 import { shopDetailsSchema } from "@/modules/identity/contract";
+import { phoneSchema } from "@/shared/lib/phone-schema";
 
-export const createShopInput = shopDetailsSchema;
+export const createShopInput = shopDetailsSchema.extend({
+  address: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((value) => value || null)
+    .nullable(),
+});
 export type CreateShopInput = z.output<typeof createShopInput>;
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Isi jam dengan benar.");
@@ -18,3 +26,81 @@ export const openingHoursSchema = z
 export type OpeningHours = z.infer<typeof openingHoursSchema>;
 
 export const shopListSchema = z.array(z.object({ code: z.string(), name: z.string() }));
+
+export const timeZoneSchema = z.enum(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]);
+export type TimeZone = z.infer<typeof timeZoneSchema>;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => value || null)
+    .nullable();
+
+export const shopProfileInput = z.object({
+  name: z.string().trim().min(1, "Isi nama cabang.").max(80),
+  address: optionalText(200),
+  whatsapp: phoneSchema,
+  timeZone: timeZoneSchema,
+  shelves: z
+    .array(z.string().trim().min(1).max(10))
+    .min(1, "Isi minimal satu rak.")
+    .max(40)
+    .transform((list) => [...new Set(list)]),
+});
+export type ShopProfileInput = z.output<typeof shopProfileInput>;
+
+export const shopMessagesInput = z.object({
+  messageSaved: optionalText(700),
+  messageReady: optionalText(700),
+  messageCompleted: optionalText(700),
+});
+export type ShopMessagesInput = z.output<typeof shopMessagesInput>;
+
+export const feedbackSettingsInput = z
+  .object({
+    feedbackVoucherEnabled: z.boolean(),
+    feedbackVoucherAmount: z.int().min(1).max(10_000_000).nullable(),
+    feedbackVoucherValidDays: z.int().min(1).max(365).nullable(),
+    googleReviewUrl: z
+      .url({ protocol: /^https$/, error: "Tautan harus diawali https://" })
+      .max(500)
+      .nullable(),
+  })
+  .refine(
+    (v) =>
+      !v.feedbackVoucherEnabled ||
+      (v.feedbackVoucherAmount !== null && v.feedbackVoucherValidDays !== null),
+    "Isi nilai diskon dan masa berlakunya.",
+  );
+export type FeedbackSettingsInput = z.output<typeof feedbackSettingsInput>;
+
+export const shopSettingsSchema = z.object({
+  name: z.string(),
+  address: z.string().nullable(),
+  whatsapp: z.string(),
+  openingHours: openingHoursSchema,
+  timeZone: z.string(),
+  shelves: z.array(z.string()),
+  messageSaved: z.string(),
+  messageReady: z.string(),
+  messageCompleted: z.string(),
+  feedbackVoucherEnabled: z.boolean(),
+  feedbackVoucherAmount: z.int().nullable(),
+  feedbackVoucherValidDays: z.int().nullable(),
+  googleReviewUrl: z.string().nullable(),
+});
+export type ShopSettings = z.infer<typeof shopSettingsSchema>;
+
+/** Words a message may contain. They are replaced when the message is opened. */
+export const MESSAGE_PLACEHOLDERS = [
+  "{nama}",
+  "{toko}",
+  "{nota}",
+  "{total}",
+  "{bayar}",
+  "{siap}",
+  "{tautan}",
+  "{promo}",
+] as const;

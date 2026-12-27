@@ -1,10 +1,11 @@
 "use client";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { errorMessage } from "@/shared/api/errors";
-import { useTRPC } from "@/shared/api/trpc";
+import { useTRPC, useTRPCClient } from "@/shared/api/trpc";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { CodeInput } from "@/shared/ui/code-input";
 import { CopyButton } from "@/shared/ui/copy-button";
@@ -53,20 +54,30 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
 }
 
 export function TwoFactorSetup() {
+  const { path } = useShop();
   const trpc = useTRPC();
+  const client = useTRPCClient();
+  const queryClient = useQueryClient();
   const router = useRouter();
   // The secret stays the same while this page is open, and is forgotten when it closes.
-  const setup = useQuery(
-    trpc.auth.twoFactorSetup.queryOptions(undefined, {
-      staleTime: Number.POSITIVE_INFINITY,
-      gcTime: 0,
-    }),
-  );
+  const setup = useQuery({
+    queryKey: ["two-factor-setup"],
+    queryFn: () => client.auth.startTwoFactor.mutate(),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    retry: false,
+  });
   const enable = useMutation(trpc.auth.enableTwoFactor.mutationOptions({ gcTime: 0 }));
 
   if (enable.data)
     return (
-      <RecoveryCodes codes={enable.data.recoveryCodes} onDone={() => router.replace("/orders")} />
+      <RecoveryCodes
+        codes={enable.data.recoveryCodes}
+        onDone={() => {
+          queryClient.invalidateQueries({ queryKey: trpc.auth.account.queryKey() });
+          router.replace(path("/settings/security"));
+        }}
+      />
     );
   if (!setup.data) return <LoadState query={setup} loading="Menyiapkan kode QR..." />;
   return (

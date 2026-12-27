@@ -10,6 +10,7 @@ import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
 import { type Day, daysBetween } from "@/shared/lib/dates";
 import { formatNumber, formatRupiah } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { BarChart } from "@/shared/ui/bar-chart";
 import { ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
@@ -52,8 +53,11 @@ function Comparison({
 }
 
 export function Dashboard({ period, today }: { period: Period; today: Day }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
-  const query = useQuery(trpc.reports.dashboard.queryOptions(period, { refetchInterval: 60_000 }));
+  const query = useQuery(
+    trpc.reports.dashboard.queryOptions({ shop, ...period }, { refetchInterval: 60_000 }),
+  );
   const picker = <PeriodLink screen="dashboard" period={period} today={today} />;
   if (!query.data)
     return (
@@ -114,10 +118,15 @@ export function Dashboard({ period, today }: { period: Period; today: Day }) {
         <h2 className="mb-2 font-semibold text-[15px]">Perlu ditangani</h2>
         <ul className="grid grid-cols-4 gap-2">
           {[
-            { label: "Terlambat", count: data.attention.late, href: "/orders", urgent: true },
-            { label: "Ditahan", count: data.attention.held, href: "/orders", urgent: true },
-            { label: "Siap", count: data.attention.ready, href: "/orders", urgent: false },
-            { label: "Feedback", count: data.attention.feedback, href: "/feedback", urgent: true },
+            { label: "Terlambat", count: data.attention.late, href: path("/orders"), urgent: true },
+            { label: "Ditahan", count: data.attention.held, href: path("/orders"), urgent: true },
+            { label: "Siap", count: data.attention.ready, href: path("/orders"), urgent: false },
+            {
+              label: "Feedback",
+              count: data.attention.feedback,
+              href: path("/feedback"),
+              urgent: true,
+            },
           ].map(({ label, count, href, urgent }) => (
             <li key={label}>
               <Link
@@ -142,10 +151,10 @@ export function Dashboard({ period, today }: { period: Period; today: Day }) {
         <h2 className="mb-2 font-semibold text-[15px]">Kelola toko</h2>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { href: "/reports", label: "Laporan", icon: FileText },
-            { href: "/expenses", label: "Pengeluaran", icon: Wallet },
-            { href: "/supplies", label: "Stok bahan", icon: Package },
-            { href: "/promotions", label: "Diskon, paket", icon: TicketPercent },
+            { href: path("/reports"), label: "Laporan", icon: FileText },
+            { href: path("/expenses"), label: "Pengeluaran", icon: Wallet },
+            { href: path("/supplies"), label: "Stok bahan", icon: Package },
+            { href: path("/promotions"), label: "Diskon, paket", icon: TicketPercent },
           ].map(({ href, label, icon: Icon }) => (
             <ButtonLink key={href} size="md" variant="secondary" href={href}>
               <Icon aria-hidden size={20} />

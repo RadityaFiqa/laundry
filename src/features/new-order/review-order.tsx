@@ -6,6 +6,7 @@ import { errorMessage } from "@/shared/api/errors";
 import { addDays, type Day } from "@/shared/lib/dates";
 import { formatDay, formatRupiah } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
@@ -21,15 +22,17 @@ const nameOfDay = (day: Day, today: Day) =>
   day === today ? "Hari ini" : day === addDays(today, 1) ? "Besok" : formatDay(day);
 
 export function EmptyDraft() {
+  const { path } = useShop();
   return (
     <div className="flex flex-col gap-3">
       <p>Nota masih kosong. Pilih pelanggan dan layanan dulu.</p>
-      <ButtonLink href="/orders/new">Isi nota</ButtonLink>
+      <ButtonLink href={path("/orders/new")}>Isi nota</ButtonLink>
     </div>
   );
 }
 
 export function ReviewOrder() {
+  const { shop, path } = useShop();
   const draft = useDraft();
   const quote = useQuote(draft);
   const { save, isBusy, error } = useSaveOrder();
@@ -41,8 +44,8 @@ export function ReviewOrder() {
   const voucherId = voucher?.id;
   useEffect(() => {
     if (voucherId)
-      updateDraft({ benefit: { kind: "voucher", id: voucherId }, benefitChosen: true });
-  }, [voucherId]);
+      updateDraft(shop, { benefit: { kind: "voucher", id: voucherId }, benefitChosen: true });
+  }, [voucherId, shop]);
   if (draft === undefined) return <p className="text-text-muted">Memuat nota...</p>;
   if (!draft?.customer || draft.items.length === 0) return <EmptyDraft />;
   if (!quote.data)
@@ -53,7 +56,7 @@ export function ReviewOrder() {
           <Button
             size="md"
             variant="outline"
-            onClick={() => updateDraft({ benefit: null, benefitChosen: true })}
+            onClick={() => updateDraft(shop, { benefit: null, benefitChosen: true })}
           >
             Lepas diskon
           </Button>
@@ -92,7 +95,7 @@ export function ReviewOrder() {
               options={dates
                 .sort()
                 .map((day) => ({ value: day, label: nameOfDay(day, data.today) }))}
-              onChange={(day) => updateDraft({ dueOn: day })}
+              onChange={(day) => updateDraft(shop, { dueOn: day })}
             />
             <div className="flex min-h-12 items-center justify-between gap-3">
               <p className="font-medium text-[13px] text-text-muted">
@@ -107,7 +110,7 @@ export function ReviewOrder() {
                   className="absolute inset-0 cursor-pointer opacity-0"
                   onClick={(event) => event.currentTarget.showPicker?.()}
                   onChange={(event) =>
-                    event.target.value && updateDraft({ dueOn: event.target.value })
+                    event.target.value && updateDraft(shop, { dueOn: event.target.value })
                   }
                 />
               </label>
@@ -126,7 +129,7 @@ export function ReviewOrder() {
                 aria-label="Kurangi kantong"
                 disabled={draft.bagCount <= 1}
                 className="grid size-12 cursor-pointer place-items-center rounded-md bg-surface-blue text-primary-pressed disabled:bg-status-received disabled:text-text-muted"
-                onClick={() => updateDraft({ bagCount: draft.bagCount - 1 })}
+                onClick={() => updateDraft(shop, { bagCount: draft.bagCount - 1 })}
               >
                 <Minus aria-hidden size={20} />
               </button>
@@ -138,7 +141,7 @@ export function ReviewOrder() {
                 aria-label="Tambah kantong"
                 disabled={draft.bagCount >= 50}
                 className="grid size-12 cursor-pointer place-items-center rounded-md bg-surface-blue text-primary-pressed disabled:bg-status-received disabled:text-text-muted"
-                onClick={() => updateDraft({ bagCount: draft.bagCount + 1 })}
+                onClick={() => updateDraft(shop, { bagCount: draft.bagCount + 1 })}
               >
                 <Plus aria-hidden size={20} />
               </button>
@@ -147,7 +150,7 @@ export function ReviewOrder() {
           <BenefitPicker
             options={data.options}
             value={draft.benefit}
-            onChange={(benefit) => updateDraft({ benefit, benefitChosen: true })}
+            onChange={(benefit) => updateDraft(shop, { benefit, benefitChosen: true })}
           />
         </>
       )}
@@ -158,7 +161,7 @@ export function ReviewOrder() {
         autoComplete="off"
         maxLength={200}
         value={draft.notes}
-        onChange={(event) => updateDraft({ notes: event.target.value })}
+        onChange={(event) => updateDraft(shop, { notes: event.target.value })}
       />
       <FormError message={errorMessage(error ?? quote.error)} />
       <ActionBar>
@@ -191,7 +194,7 @@ export function ReviewOrder() {
                 Bayar nanti
               </Button>
             )}
-            <ButtonLink href="/orders/new/payment" className="flex-1">
+            <ButtonLink href={path("/orders/new/payment")} className="flex-1">
               Bayar
             </ButtonLink>
           </div>

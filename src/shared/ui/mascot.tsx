@@ -12,6 +12,7 @@ type Pose =
   | "ironing"
   | "carrying"
   | "waving"
+  | "sleepy"
   | "excited"
   | "loving"
   | "locating";

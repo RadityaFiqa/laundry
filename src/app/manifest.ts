@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "LaundryKu",
     short_name: "LaundryKu",
     lang: "id",
-    start_url: "/orders",
+    start_url: "/",
     display: "standalone",
     background_color: "#F5F7FA",
     theme_color: "#F5F7FA",

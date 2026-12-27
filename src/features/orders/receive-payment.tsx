@@ -4,17 +4,19 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PaymentPad } from "@/features/payments/payment-pad";
 import { useTRPC } from "@/shared/api/trpc";
+import { useShop } from "@/shared/lib/use-shop";
 import { ButtonLink } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
 import { useOrder, useRefreshOrders } from "./use-order";
 
 export function ReceivePayment({ id }: { id: string }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const router = useRouter();
   const order = useOrder(id);
   const refresh = useRefreshOrders();
   const [paymentId] = useState(() => crypto.randomUUID());
-  const back = `/orders/${id}`;
+  const back = path(`/orders/${id}`);
   const receive = useMutation(
     trpc.payments.receive.mutationOptions({
       onSettled: refresh,
@@ -38,7 +40,9 @@ export function ReceivePayment({ id }: { id: string }) {
       allowDeposit
       isBusy={isBusy}
       error={receive.error}
-      onPay={(payment) => receive.mutate({ orderId: id, payment: { id: paymentId, ...payment } })}
+      onPay={(payment) =>
+        receive.mutate({ shop, orderId: id, payment: { id: paymentId, ...payment } })
+      }
     />
   );
 }

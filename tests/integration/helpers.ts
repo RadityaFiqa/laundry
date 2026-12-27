@@ -1,18 +1,38 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import type { ShopActor } from "@/modules/identity";
 import type { CreateOrderInput } from "@/modules/orders/contract";
-import { db } from "@/server/db/client";
 import { seed } from "../../scripts/seed-data";
+import { resetDatabase } from "./reset";
+
+type Seeded = Awaited<ReturnType<typeof seed>>;
+
+/** Someone at work in one branch, without going through enterShop. */
+export const inShop = (
+  { id, name, role, businessId }: Seeded["owner"],
+  shop: Seeded["shop"],
+): ShopActor => ({
+  id,
+  name,
+  role,
+  businessId,
+  shopId: shop.id,
+  shopCode: shop.code,
+  shopName: shop.name,
+  timeZone: shop.timeZone,
+});
 
 /** Test files share one database, so each starts by emptying it. */
 export async function freshSeed() {
-  const { rows } = await db().execute<{ name: string }>(
-    sql`select quote_ident(tablename) as name from pg_tables where schemaname = 'public'`,
-  );
-  await db().execute(
-    sql.raw(`truncate ${rows.map((row) => row.name).join(", ")} restart identity`),
-  );
-  return seed();
+  await resetDatabase();
+  const data = await seed();
+  return {
+    ...data,
+    as: {
+      owner: inShop(data.owner, data.shop),
+      cashier: inShop(data.cashier, data.shop),
+      operator: inShop(data.operator, data.shop),
+    },
+  };
 }
 
 export const fulfilled = (results: PromiseSettledResult<unknown>[]) =>

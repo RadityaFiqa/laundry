@@ -8,9 +8,11 @@ import { Screen } from "@/shared/ui/screen";
 
 /** The frame shared by every screen about one order. */
 export async function OrderPage({
+  shop,
   params,
   children,
 }: {
+  shop: string;
   params: Promise<{ id: string }>;
   children: (id: string) => ReactNode;
 }) {
@@ -18,7 +20,9 @@ export async function OrderPage({
   if (!id) notFound();
   return (
     <Screen>
-      <Hydrate load={(client) => [client.prefetchQuery(trpc.orders.detail.queryOptions({ id }))]}>
+      <Hydrate
+        load={(client) => [client.prefetchQuery(trpc.orders.detail.queryOptions({ shop, id }))]}
+      >
         {children(id)}
       </Hydrate>
     </Screen>

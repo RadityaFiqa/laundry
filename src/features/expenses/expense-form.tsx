@@ -9,6 +9,7 @@ import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import type { Day } from "@/shared/lib/dates";
 import { formatNumber } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { ChoiceTiles, SelectField } from "@/shared/ui/choices";
 import { LoadState } from "@/shared/ui/feedback";
@@ -20,11 +21,12 @@ import { EXPENSE_CATEGORY_LABEL } from "./labels";
 /** Bought supplies that nobody counts, such as a stapler. */
 const NOT_COUNTED = "none";
 
-export function ExpenseForm({ today, back }: { today: Day; back: "/expenses" | "/supplies" }) {
+export function ExpenseForm({ today, back }: { today: Day; back: string }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const supplies = useQuery(trpc.supplies.list.queryOptions());
+  const supplies = useQuery(trpc.supplies.list.queryOptions({ shop }));
   const [id] = useState(() => crypto.randomUUID());
   const [category, setCategory] = useState<ExpenseCategory>("supplies");
   const [amount, setAmount] = useState<number | null>(null);
@@ -50,6 +52,7 @@ export function ExpenseForm({ today, back }: { today: Day; back: "/expenses" | "
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         record.mutate({
+          shop,
           id,
           category,
           amount: amount ?? 0,

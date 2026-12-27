@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { updateService } from "@/modules/catalog";
 import { createCustomer, searchCustomers } from "@/modules/customers";
-import type { Employee } from "@/modules/identity";
+import type { ShopActor } from "@/modules/identity";
 import {
   cancelOrder,
   changeOrderStatus,
@@ -22,21 +22,20 @@ import { createOrderInput } from "@/modules/orders/contract";
 import { receivePayment, voidPayment } from "@/modules/payments";
 import { closeDb, db } from "@/server/db/client";
 import { orders, payments } from "@/server/db/schema";
-import { cash, freshSeed, fulfilled, orderInput } from "./helpers";
+import { cash, freshSeed, fulfilled, inShop, orderInput } from "./helpers";
 
 let data: Awaited<ReturnType<typeof freshSeed>>;
-let cashier: Employee;
-let owner: Employee;
-let operator: Employee;
-const as = ({ id, name, role }: Employee): Employee => ({ id, name, role });
+let cashier: ShopActor;
+let owner: ShopActor;
+let operator: ShopActor;
 const service = (name: string) => data.services.find((row) => row.name === name)?.id ?? "";
 const seeded = (index: number) => data.orders[index]?.id ?? "";
 
 beforeEach(async () => {
   data = await freshSeed();
-  cashier = as(data.cashier);
-  owner = as(data.owner);
-  operator = as(data.operator);
+  cashier = data.as.cashier;
+  owner = data.as.owner;
+  operator = data.as.operator;
 });
 afterAll(closeDb);
 
@@ -80,6 +79,21 @@ it("gives 40 simultaneous orders 40 different numbers", async () => {
       .sort()
       .at(-1),
   ).toBe("044");
+});
+
+it("numbers the orders of two branches separately, even at the same moment", async () => {
+  const other = inShop(data.owner, data.secondShop);
+  const customer = await createCustomer(other, { name: "Bu Lain", whatsapp: "0812-9999-0001" });
+  const both = await Promise.all(
+    Array.from({ length: 10 }, (_, i) =>
+      i % 2
+        ? createOrder(cashier, orderInput(data))
+        : createOrder(other, orderInput(data, { customerId: customer.id })),
+    ),
+  );
+  const elsewhere = both.filter((_, i) => i % 2 === 0).map((order) => order.number.slice(5));
+  expect(elsewhere.sort()).toEqual(["001", "002", "003", "004", "005"]);
+  expect(new Set(both.filter((_, i) => i % 2).map((order) => order.number)).size).toBe(5);
 });
 
 it("stores an order once when it is sent several times at once", async () => {

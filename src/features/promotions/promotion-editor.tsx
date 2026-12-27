@@ -9,6 +9,7 @@ import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import type { Day } from "@/shared/lib/dates";
 import { formatQuantity, formatRupiah, lineTotal } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { SelectField, ToggleCard } from "@/shared/ui/choices";
 import { LoadState } from "@/shared/ui/feedback";
@@ -24,12 +25,13 @@ const TRACKING = {
 
 /** Runs after either form is stored. */
 function useSaved() {
+  const { path } = useShop();
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
   return () => {
     queryClient.invalidateQueries({ queryKey: trpc.promotions.pathKey() });
-    router.replace("/promotions");
+    router.replace(path("/promotions"));
   };
 }
 
@@ -74,6 +76,7 @@ function PromotionForm({
   services: Service[];
   today: Day;
 }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const onSuccess = useSaved();
   const save = useMutation(trpc.promotions.savePromotion.mutationOptions({ onSuccess }));
@@ -99,6 +102,7 @@ function PromotionForm({
       error={save.error}
       submit={() =>
         save.mutate({
+          shop,
           id: current?.id ?? null,
           promotion: {
             ...form,
@@ -200,6 +204,7 @@ function PromotionForm({
 }
 
 function PackageForm({ current, services }: { current?: Package; services: Service[] }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const onSuccess = useSaved();
   const save = useMutation(trpc.promotions.savePackage.mutationOptions({ onSuccess }));
@@ -223,6 +228,7 @@ function PackageForm({ current, services }: { current?: Package; services: Servi
       error={save.error}
       submit={() =>
         save.mutate({
+          shop,
           id: current?.id ?? null,
           package: {
             ...form,
@@ -324,9 +330,10 @@ export function PromotionEditor({
   promotionId: string | null;
   packageId: string | null;
 }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
-  const overview = useQuery(trpc.promotions.overview.queryOptions());
-  const services = useQuery(trpc.catalog.services.queryOptions());
+  const overview = useQuery(trpc.promotions.overview.queryOptions({ shop }));
+  const services = useQuery(trpc.catalog.services.queryOptions({ shop }));
   const [kind, setKind] = useState<"promotion" | "package">(packageId ? "package" : "promotion");
   if (!overview.data || !services.data)
     return <LoadState query={overview.data ? services : overview} />;

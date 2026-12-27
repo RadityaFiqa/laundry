@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { completeLogin, type Employee, getSession, startLogin } from "@/modules/identity";
+import { completeLogin, getSession, type ShopActor, startLogin } from "@/modules/identity";
 import { totpFor } from "@/modules/identity/crypto";
 import { changeOrderStatus, getOrderBoard, getTracking } from "@/modules/orders";
 import { orderBoardSchema } from "@/modules/orders/contract";
@@ -9,7 +9,7 @@ import { employees, orderStatusEvents } from "@/server/db/schema";
 import { freshSeed } from "./helpers";
 
 let data: Awaited<ReturnType<typeof freshSeed>>;
-let actor: Employee;
+let actor: ShopActor;
 const code = (offset = 0) =>
   totpFor(data.email, data.secret).generate({ timestamp: Date.now() + offset * 30_000 });
 const login = () => startLogin({ email: data.email, password: data.password });
@@ -17,7 +17,7 @@ const order = (index: number) => data.orders[index] as (typeof data.orders)[numb
 
 beforeAll(async () => {
   data = await freshSeed();
-  actor = { id: data.cashier.id, name: "Wati", role: "cashier" };
+  actor = data.as.cashier;
 });
 afterAll(closeDb);
 

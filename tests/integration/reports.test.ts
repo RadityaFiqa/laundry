@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { getExpenses, recordExpense, voidExpense } from "@/modules/expenses";
 import type { ExpenseInput } from "@/modules/expenses/contract";
-import type { Employee } from "@/modules/identity";
+import type { ShopActor } from "@/modules/identity";
 import { cancelOrder, createOrder } from "@/modules/orders";
 import { voidPayment } from "@/modules/payments";
 import { getDashboard, getReport, getReportDetails } from "@/modules/reports";
@@ -14,9 +14,8 @@ import { addDays, dayOf, instantAt } from "@/shared/lib/dates";
 import { cash, freshSeed, orderInput } from "./helpers";
 
 let data: Awaited<ReturnType<typeof freshSeed>>;
-let owner: Employee;
-let cashier: Employee;
-const as = ({ id, name, role }: Employee): Employee => ({ id, name, role });
+let owner: ShopActor;
+let cashier: ShopActor;
 const zone = "Asia/Jakarta";
 const today = dayOf(new Date(), zone);
 const only = (day: string) => ({ from: day, to: day });
@@ -34,8 +33,8 @@ const expense = (changes: Partial<ExpenseInput> = {}): ExpenseInput => ({
 
 beforeEach(async () => {
   data = await freshSeed();
-  owner = as(data.owner);
-  cashier = as(data.cashier);
+  owner = data.as.owner;
+  cashier = data.as.cashier;
 });
 afterAll(closeDb);
 
@@ -64,6 +63,7 @@ it("puts a payment at midnight on the right day of the shop", async () => {
     .values(
       at.map(([paidAt, amount]) => ({
         id: randomUUID(),
+        shopId: data.shop.id,
         orderId: data.orders[0]?.id ?? "",
         amount,
         method: "qris" as const,

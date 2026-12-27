@@ -9,7 +9,7 @@ import { ordersRouter } from "./routers/orders";
 import { paymentsRouter } from "./routers/payments";
 import { promotionsRouter } from "./routers/promotions";
 import { reportsRouter } from "./routers/reports";
-import { shopRouter } from "./routers/shop";
+import { shopsRouter } from "./routers/shops";
 import { suppliesRouter } from "./routers/supplies";
 
 export const appRouter = router({
@@ -24,6 +24,6 @@ export const appRouter = router({
   orders: ordersRouter,
   payments: paymentsRouter,
   promotions: promotionsRouter,
-  shop: shopRouter,
+  shops: shopsRouter,
 });
 export type AppRouter = typeof appRouter;

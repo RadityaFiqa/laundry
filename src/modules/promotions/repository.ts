@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Executor } from "@/server/db/client";
 import {
   customerPackageBalances,
@@ -10,35 +10,52 @@ import {
   packageUsages,
   promotions,
   services,
+  shopServices,
   vouchers,
 } from "@/server/db/schema";
 import type { PackageInput, PromotionInput } from "./contract";
 
-export const listPromotions = (db: Executor) =>
-  db.select().from(promotions).orderBy(desc(promotions.isActive), desc(promotions.startsOn));
+export const listPromotions = (db: Executor, shopId: string) =>
+  db
+    .select()
+    .from(promotions)
+    .where(eq(promotions.shopId, shopId))
+    .orderBy(desc(promotions.isActive), desc(promotions.startsOn));
 
-export async function findPromotion(db: Executor, id: string) {
-  const [row] = await db.select().from(promotions).where(eq(promotions.id, id));
+export async function findPromotion(db: Executor, shopId: string, id: string) {
+  const [row] = await db
+    .select()
+    .from(promotions)
+    .where(and(eq(promotions.shopId, shopId), eq(promotions.id, id)));
   return row;
 }
 
-export async function insertPromotion(db: Executor, input: PromotionInput) {
-  await db.insert(promotions).values(input);
+export async function insertPromotion(db: Executor, shopId: string, input: PromotionInput) {
+  await db.insert(promotions).values({ ...input, shopId });
 }
 
-export async function updatePromotion(db: Executor, id: string, input: PromotionInput) {
-  const rows = await db.update(promotions).set(input).where(eq(promotions.id, id)).returning();
+export async function updatePromotion(
+  db: Executor,
+  shopId: string,
+  id: string,
+  input: PromotionInput,
+) {
+  const rows = await db
+    .update(promotions)
+    .set(input)
+    .where(and(eq(promotions.shopId, shopId), eq(promotions.id, id)))
+    .returning();
   return rows.length === 1;
 }
 
-export const listPackages = (db: Executor) =>
+export const listPackages = (db: Executor, shopId: string) =>
   db
     .select({
       id: packages.id,
       name: packages.name,
       serviceId: packages.serviceId,
       serviceName: services.name,
-      servicePrice: services.price,
+      servicePrice: shopServices.price,
       quantity: packages.quantity,
       price: packages.price,
       validDays: packages.validDays,
@@ -47,6 +64,11 @@ export const listPackages = (db: Executor) =>
     })
     .from(packages)
     .innerJoin(services, eq(services.id, packages.serviceId))
+    .innerJoin(
+      shopServices,
+      and(eq(shopServices.shopId, packages.shopId), eq(shopServices.serviceId, packages.serviceId)),
+    )
+    .where(eq(packages.shopId, shopId))
     .orderBy(desc(packages.isActive), asc(packages.price));
 
 const packageRow = ({ quantity, ...input }: PackageInput) => ({
@@ -54,15 +76,15 @@ const packageRow = ({ quantity, ...input }: PackageInput) => ({
   quantity: String(quantity),
 });
 
-export async function insertPackage(db: Executor, input: PackageInput) {
-  await db.insert(packages).values(packageRow(input));
+export async function insertPackage(db: Executor, shopId: string, input: PackageInput) {
+  await db.insert(packages).values({ ...packageRow(input), shopId });
 }
 
-export async function updatePackage(db: Executor, id: string, input: PackageInput) {
+export async function updatePackage(db: Executor, shopId: string, id: string, input: PackageInput) {
   const rows = await db
     .update(packages)
     .set(packageRow(input))
-    .where(eq(packages.id, id))
+    .where(and(eq(packages.shopId, shopId), eq(packages.id, id)))
     .returning({ id: packages.id });
   return rows.length === 1;
 }
@@ -136,7 +158,7 @@ export const listUsages = (db: Executor, customerId: string) =>
     .where(and(eq(orders.customerId, customerId), isNull(orders.cancelledAt)))
     .orderBy(desc(orders.receivedAt));
 
-export async function countOwnedPackages(db: Executor, now: Date) {
+export async function countOwnedPackages(db: Executor, shopId: string, now: Date) {
   const rows = await db
     .select({ packageId: customerPackages.packageId, total: count() })
     .from(customerPackages)
@@ -144,7 +166,13 @@ export async function countOwnedPackages(db: Executor, now: Date) {
       customerPackageBalances,
       eq(customerPackageBalances.customerPackageId, customerPackages.id),
     )
-    .where(and(gt(customerPackages.expiresAt, now), gt(customerPackageBalances.remaining, "0")))
+    .where(
+      and(
+        eq(customerPackages.shopId, shopId),
+        gt(customerPackages.expiresAt, now),
+        gt(customerPackageBalances.remaining, "0"),
+      ),
+    )
     .groupBy(customerPackages.packageId);
   return new Map(rows.map((row) => [row.packageId, row.total]));
 }
@@ -224,8 +252,8 @@ export async function insertVoucher(db: Executor, row: typeof vouchers.$inferIns
   await db.insert(vouchers).values(row).onConflictDoNothing();
 }
 
-export const countVouchers = (db: Executor, customerId: string) =>
-  db.$count(vouchers, eq(vouchers.customerId, customerId));
+export const countFeedbackVouchers = (db: Executor, customerId: string) =>
+  db.$count(vouchers, and(eq(vouchers.customerId, customerId), isNotNull(vouchers.feedbackId)));
 
 export async function findVoucherByFeedback(db: Executor, feedbackId: string) {
   const [row] = await db.select().from(vouchers).where(eq(vouchers.feedbackId, feedbackId));

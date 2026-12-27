@@ -33,6 +33,7 @@ export const presetOf = (period: Period, today: Day) =>
 /** The screens that share the date picker, and what they show at first. */
 export const PERIOD_SCREENS = {
   dashboard: { path: "/dashboard", preset: "today" },
+  business: { path: "/dashboard", preset: "today" },
   reports: { path: "/reports", preset: "month" },
   expenses: { path: "/expenses", preset: "month" },
 } as const satisfies Record<string, { path: string; preset: Preset }>;

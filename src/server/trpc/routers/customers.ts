@@ -2,9 +2,7 @@ import { z } from "zod";
 import {
   createCustomer,
   getCustomerDetail,
-  getReminder,
   listCustomers,
-  markReminded,
   searchCustomers,
   updateCustomer,
 } from "@/modules/customers";
@@ -15,43 +13,33 @@ import {
   customerMatchesSchema,
   customerSchema,
   listCustomersInput,
-  reminderSchema,
   updateCustomerInput,
 } from "@/modules/customers/contract";
-import { employeeProcedure, router } from "../init";
+import { router, shopProcedure } from "../init";
 
 export const customersRouter = router({
-  search: employeeProcedure
+  search: shopProcedure
     .input(z.object({ query: z.string().trim().max(80) }))
     .output(customerMatchesSchema)
     .query(({ ctx, input }) => searchCustomers(ctx.actor, input.query)),
 
-  list: employeeProcedure
+  list: shopProcedure
     .input(listCustomersInput)
     .output(customerListSchema)
     .query(({ ctx, input }) => listCustomers(ctx.actor, input)),
 
-  detail: employeeProcedure
+  detail: shopProcedure
     .input(z.object({ id: z.uuid() }))
     .output(customerDetailSchema)
     .query(({ ctx, input }) => getCustomerDetail(ctx.actor, input.id)),
 
-  reminder: employeeProcedure
-    .input(z.object({ id: z.uuid() }))
-    .output(reminderSchema)
-    .query(({ ctx, input }) => getReminder(ctx.actor, input.id)),
-
-  markReminded: employeeProcedure
-    .input(z.object({ id: z.uuid() }))
-    .mutation(({ ctx, input }) => markReminded(ctx.actor, input.id)),
-
-  update: employeeProcedure
+  update: shopProcedure
     .input(updateCustomerInput)
     .output(customerSchema)
-    .mutation(({ ctx, input }) => updateCustomer(ctx.actor, input)),
+    .mutation(({ ctx, input: { shop: _shop, ...input } }) => updateCustomer(ctx.actor, input)),
 
-  create: employeeProcedure
+  create: shopProcedure
     .input(createCustomerInput)
     .output(customerSchema)
-    .mutation(({ ctx, input }) => createCustomer(ctx.actor, input)),
+    .mutation(({ ctx, input: { shop: _shop, ...input } }) => createCustomer(ctx.actor, input)),
 });

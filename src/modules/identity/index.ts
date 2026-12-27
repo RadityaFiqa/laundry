@@ -1,25 +1,41 @@
 import "server-only";
 
-export { authorize, can, type Permission } from "./domain";
-export {
-  changeRole,
-  createEmployee,
-  listEmployees,
-  listRecentChanges,
-  recordActivity,
-  resetPassword,
-  resetTwoFactor,
-  setEmployeeActive,
-} from "./employee-service";
+export { type Employee, enterShop, listShops, type ShopActor } from "./access";
 export {
   changeOwnPassword,
   changePassword,
-  completeLogin,
-  type Employee,
+  disableTwoFactor,
   enableTwoFactor,
+  endSession,
+  getAccount,
+  startTwoFactor,
+} from "./account-service";
+export { newCode } from "./crypto";
+export { authorize, can, type Permission } from "./domain";
+export { createPasswordLink, requestPasswordReset, setPassword } from "./password-links";
+export {
+  approveEmployee,
+  confirmRegistration,
+  getJoinPage,
+  joinBusiness,
+  registerBusiness,
+  rejectEmployee,
+  removeUnfinished,
+  replaceJoinLink,
+  setRegistrationOpen,
+} from "./registration";
+export {
+  completeLogin,
   getSession,
-  getTwoFactorSetup,
   logout,
   recoverLogin,
   startLogin,
-} from "./service";
+} from "./session-service";
+export {
+  changeAccess,
+  getTeam,
+  listRecentChanges,
+  recordActivity,
+  resetTwoFactor,
+  setEmployeeActive,
+} from "./team-service";

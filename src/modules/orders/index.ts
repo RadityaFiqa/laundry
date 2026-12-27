@@ -12,6 +12,7 @@ export {
   handOverOrder,
   holdOrder,
   listShelves,
+  listShopWorkloads,
   quoteOrder,
   releaseOrder,
   searchOrders,

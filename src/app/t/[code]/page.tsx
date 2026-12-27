@@ -43,7 +43,7 @@ function Explanation({ tracking }: { tracking: Tracking }) {
   if (!tracking.hasLaundry) return "Kilonya bisa dipakai mulai cucian berikutnya.";
   if (tracking.stage === "completed") return "Terima kasih sudah mencuci di tempat kami.";
   if (tracking.stage === "ready")
-    return `${tracking.shop.openingHours ? `Toko buka ${tracking.shop.openingHours.replace(/^./, (c) => c.toLowerCase())}. ` : ""}Tunjukkan nomor nota kepada kasir.`;
+    return `${tracking.shop.openingHours ? `${tracking.shop.openingHours}. ` : ""}Tunjukkan nomor nota kepada kasir.`;
   return `Perkiraan siap ${formatDateTime(tracking.dueAt, tracking.timeZone)}.`;
 }
 
@@ -53,7 +53,7 @@ export default async function TrackingPage({ params }: PageProps<"/t/[code]">) {
   const tracking = await getTracking(code);
   if (!tracking) notFound();
   const [offers, owned, feedback] = await Promise.all([
-    listPublicOffers(tracking.timeZone),
+    listPublicOffers(tracking.shopId, tracking.timeZone),
     listOwnedPackages(tracking.customerId),
     getFeedbackPage(code),
   ]);

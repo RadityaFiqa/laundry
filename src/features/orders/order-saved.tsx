@@ -7,6 +7,7 @@ import { PrintStatus } from "@/features/printing/print-status";
 import { usePrinter } from "@/features/printing/use-printer";
 import { formatDateTime, formatRupiah } from "@/shared/lib/format";
 import { whatsappUrl } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
@@ -16,9 +17,10 @@ import { labelsOf, receiptOf } from "./print";
 import { useOrder } from "./use-order";
 
 export function OrderSaved({ id }: { id: string }) {
+  const { shop, path } = useShop();
   const query = useOrder(id);
   const printer = usePrinter();
-  useEffect(() => clearDraftOf(id), [id]);
+  useEffect(() => clearDraftOf(shop, id), [shop, id]);
   if (!query.data) return <LoadState query={query} />;
   const order = query.data;
   const payments = order.payments.filter((payment) => payment.voidReason === null);
@@ -82,7 +84,9 @@ export function OrderSaved({ id }: { id: string }) {
         WhatsApp terbuka dengan pesan yang sudah terisi. Tekan kirim di sana.
       </p>
       <ActionBar>
-        <ButtonLink href={order.hasLaundry ? "/orders" : "/customers"}>Selesai</ButtonLink>
+        <ButtonLink href={order.hasLaundry ? path("/orders") : path("/customers")}>
+          Selesai
+        </ButtonLink>
       </ActionBar>
     </>
   );

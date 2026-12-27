@@ -10,6 +10,7 @@ import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { formatDateTime, formatRelative, formatRupiah } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
@@ -79,6 +80,7 @@ function Summary({ order, now }: { order: Order; now: number }) {
 }
 
 function Payments({ order, isOwner }: { order: Order; isOwner: boolean }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const refresh = useRefreshOrders();
   const voidPayment = useMutation(trpc.payments.void.mutationOptions({ onSettled: refresh }));
@@ -110,7 +112,7 @@ function Payments({ order, isOwner }: { order: Order; isOwner: boolean }) {
                   question={`Batalkan pembayaran ${formatRupiah(payment.amount)}? Sisa tagihan naik lagi.`}
                   confirm="Batalkan"
                   disabled={voidPayment.isPending}
-                  onConfirm={(reason) => voidPayment.mutate({ id: payment.id, reason })}
+                  onConfirm={(reason) => voidPayment.mutate({ shop, id: payment.id, reason })}
                 >
                   Batalkan pembayaran
                 </ReasonButton>
@@ -125,24 +127,25 @@ function Payments({ order, isOwner }: { order: Order; isOwner: boolean }) {
 }
 
 function NextStep({ order, canPay }: { order: Order; canPay: boolean }) {
+  const { shop, path } = useShop();
   const change = useChangeStatus(order.id);
   if (order.cancelled) return null;
   if (order.status === "completed")
     return canPay && order.hasLaundry ? (
       <ActionBar>
-        <ButtonLink href={`/orders/${order.id}/completed`}>Pesan selesai</ButtonLink>
+        <ButtonLink href={path(`/orders/${order.id}/completed`)}>Pesan selesai</ButtonLink>
       </ActionBar>
     ) : null;
   if (order.holdReason) return null;
   if (order.status === "ready")
     return canPay ? (
       <ActionBar>
-        <ButtonLink href={`/orders/${order.id}/handover`}>Serahkan cucian</ButtonLink>
+        <ButtonLink href={path(`/orders/${order.id}/handover`)}>Serahkan cucian</ButtonLink>
       </ActionBar>
     ) : null;
   const next = nextStage(order.status);
   const later = laterStages(order.status);
-  const readyLink = `/orders/${order.id}/ready`;
+  const readyLink = path(`/orders/${order.id}/ready`);
   return (
     <ActionBar>
       <FormError message={errorMessage(change.error)} />
@@ -159,7 +162,7 @@ function NextStep({ order, canPay }: { order: Order; canPay: boolean }) {
                 variant="secondary"
                 className="flex-1"
                 disabled={change.isPending}
-                onClick={() => change.mutate({ id: order.id, from: order.status, to: stage })}
+                onClick={() => change.mutate({ shop, id: order.id, from: order.status, to: stage })}
               >
                 {STATUS_LABEL[stage]}
               </Button>
@@ -175,7 +178,7 @@ function NextStep({ order, canPay }: { order: Order; canPay: boolean }) {
       ) : (
         <Button
           disabled={change.isPending}
-          onClick={() => change.mutate({ id: order.id, from: order.status, to: next })}
+          onClick={() => change.mutate({ shop, id: order.id, from: order.status, to: next })}
         >
           Lanjut ke {STATUS_LABEL[next]}
         </Button>
@@ -193,6 +196,7 @@ export function OrderDetail({
   role: EmployeeRole;
   renderedAt: number;
 }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const query = useOrder(id);
   const refresh = useRefreshOrders();
@@ -205,7 +209,7 @@ export function OrderDetail({
   if (!order)
     return (
       <>
-        <ScreenHeader title="Nota" back="/orders" />
+        <ScreenHeader title="Nota" back={path("/orders")} />
         <LoadState query={query} />
       </>
     );
@@ -214,7 +218,7 @@ export function OrderDetail({
   const open = !order.cancelled && order.status !== "completed";
   return (
     <>
-      <ScreenHeader title={`Nota ${order.number}`} back="/orders">
+      <ScreenHeader title={`Nota ${order.number}`} back={path("/orders")}>
         {order.cancelled ? (
           <StatusChip tone="received">Dibatalkan</StatusChip>
         ) : order.holdReason ? (
@@ -241,7 +245,7 @@ export function OrderDetail({
               Hubungi pelanggan, lalu lepas supaya bisa dilanjutkan.
             </p>
           </div>
-          <Button disabled={release.isPending} onClick={() => release.mutate({ id })}>
+          <Button disabled={release.isPending} onClick={() => release.mutate({ shop, id })}>
             Lepas, lanjutkan pesanan
           </Button>
         </Card>
@@ -259,7 +263,7 @@ export function OrderDetail({
             question="Tahan pesanan ini? Statusnya berhenti sampai dilepas lagi."
             confirm="Tahan"
             disabled={hold.isPending}
-            onConfirm={(reason) => hold.mutate({ id, reason })}
+            onConfirm={(reason) => hold.mutate({ shop, id, reason })}
           >
             Tahan pesanan
           </ReasonButton>
@@ -283,7 +287,7 @@ export function OrderDetail({
           </Button>
         )}
         {open && canPay && order.balanceDue > 0 && (
-          <ButtonLink size="md" variant="outline" href={`/orders/${id}/payment`}>
+          <ButtonLink size="md" variant="outline" href={path(`/orders/${id}/payment`)}>
             Terima bayar
           </ButtonLink>
         )}
@@ -301,7 +305,7 @@ export function OrderDetail({
           }
           confirm="Batalkan nota"
           disabled={cancel.isPending}
-          onConfirm={(reason) => cancel.mutate({ id, reason })}
+          onConfirm={(reason) => cancel.mutate({ shop, id, reason })}
         >
           Batalkan nota
         </ReasonButton>

@@ -6,6 +6,7 @@ import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
 import { formatQuantity } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { LoadState, Notice, StaleNotice } from "@/shared/ui/feedback";
 import { FormError } from "@/shared/ui/field";
@@ -16,10 +17,11 @@ import { ShelfPicker } from "./shelf-picker";
 import { useRefreshOrders } from "./use-order";
 
 export function BulkStatus() {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const refresh = useRefreshOrders();
-  const board = useQuery(trpc.orders.board.queryOptions(undefined, { refetchInterval: 20_000 }));
-  const shelves = useQuery(trpc.orders.shelves.queryOptions());
+  const board = useQuery(trpc.orders.board.queryOptions({ shop }, { refetchInterval: 20_000 }));
+  const shelves = useQuery(trpc.orders.shelves.queryOptions({ shop }));
   const [stage, setStage] = useState<OrderStatus>("received");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [shelf, setShelf] = useState<string | null>(null);
@@ -113,6 +115,7 @@ export function BulkStatus() {
           disabled={chosen.length === 0 || change.isPending || (needsShelf && !shelf)}
           onClick={() =>
             change.mutate({
+              shop,
               ids: chosen.map((order) => order.id),
               from: stage,
               to: next,

@@ -1,28 +1,51 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
+import { Mail, User } from "lucide-react";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { Button } from "@/shared/ui/button";
 import { Field, FormError } from "@/shared/ui/field";
-import { Notice } from "@/shared/ui/notice";
 import { onSubmit } from "@/shared/ui/on-submit";
+import { ActionBar, Card } from "@/shared/ui/screen";
+import { BackToLogin, SignInHint } from "./auth-footer";
+import { NewPasswordField } from "./new-password-field";
+import { News } from "./news";
 
-export function JoinForm({ joinCode }: { joinCode: string }) {
+export function JoinForm({ joinCode, businessName }: { joinCode: string; businessName: string }) {
   const trpc = useTRPC();
   const join = useMutation(trpc.auth.join.mutationOptions());
 
   if (join.isSuccess)
     return (
-      <Notice title="Pendaftaran terkirim">
-        <p>
+      <div className="flex flex-1 flex-col gap-4 pt-16">
+        <News pose="sleepy" title="Pendaftaran terkirim">
           Beri tahu Pemilik untuk menyetujui akun Anda. Setelah itu, masuk dengan email dan kata
           sandi tadi.
-        </p>
-      </Notice>
+        </News>
+        <Card flush>
+          <dl>
+            {[
+              { label: "Nama", value: join.variables.name },
+              { label: "Email", value: join.variables.email },
+            ].map(({ label, value }) => (
+              <div
+                key={label}
+                className="flex min-h-11 items-center justify-between gap-3 border-border border-b last:border-b-0"
+              >
+                <dt className="font-medium text-[13px] text-text-muted">{label}</dt>
+                <dd className="min-w-0 break-words font-semibold text-[15px]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+        <ActionBar>
+          <BackToLogin />
+        </ActionBar>
+      </div>
     );
   return (
     <form
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+      className="flex flex-1 flex-col gap-3.5"
       onSubmit={onSubmit((data) =>
         join.mutate({
           joinCode,
@@ -32,28 +55,38 @@ export function JoinForm({ joinCode }: { joinCode: string }) {
         }),
       )}
     >
-      <Field label="Nama" name="name" placeholder="Wati" autoComplete="name" required />
+      <div>
+        <h2 className="font-bold text-2xl">Bergabung ke {businessName}</h2>
+        <p className="font-medium text-[13px] text-text-muted">
+          Untuk karyawan. Pemilik akan memeriksa pendaftaran Anda.
+        </p>
+      </div>
+      <Field
+        label="Nama"
+        name="name"
+        placeholder="Contoh: Dina"
+        icon={User}
+        autoComplete="name"
+        maxLength={80}
+        required
+      />
       <Field
         label="Email"
         name="email"
         type="email"
-        placeholder="nama@contoh.com"
+        placeholder="nama@contoh.id"
+        icon={Mail}
         autoComplete="username"
         required
       />
-      <Field
-        label="Kata sandi, minimal 10 karakter"
-        name="password"
-        placeholder="Minimal 10 huruf atau angka"
-        type="password"
-        autoComplete="new-password"
-        minLength={10}
-        required
-      />
+      <NewPasswordField />
       <FormError message={errorMessage(join.error)} />
-      <Button type="submit" disabled={join.isPending}>
-        Daftar
-      </Button>
+      <ActionBar>
+        <Button type="submit" disabled={join.isPending}>
+          Daftar
+        </Button>
+        <SignInHint />
+      </ActionBar>
     </form>
   );
 }

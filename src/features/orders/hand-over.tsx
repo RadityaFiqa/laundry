@@ -8,6 +8,7 @@ import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { dayOf } from "@/shared/lib/dates";
 import { formatDateTime, formatRupiah, formatShortDate } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
@@ -18,6 +19,7 @@ import { ItemRows } from "./item-rows";
 import { useOrder, useRefreshOrders } from "./use-order";
 
 export function HandOver({ id }: { id: string }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const router = useRouter();
   const query = useOrder(id);
@@ -29,10 +31,10 @@ export function HandOver({ id }: { id: string }) {
   const handOver = useMutation(
     trpc.orders.handOver.mutationOptions({
       onSettled: refresh,
-      onSuccess: () => router.replace(`/orders/${id}/completed`),
+      onSuccess: () => router.replace(path(`/orders/${id}/completed`)),
     }),
   );
-  const back = `/orders/${id}`;
+  const back = path(`/orders/${id}`);
   const order = query.data;
   if (!order)
     return (
@@ -124,6 +126,7 @@ export function HandOver({ id }: { id: string }) {
             disabled={busy || (method === "cash" && cash > 0 && cash < balance)}
             onClick={() =>
               handOver.mutate({
+                shop,
                 id,
                 payment: balance > 0 ? { id: paymentId, method, amount: balance } : null,
               })

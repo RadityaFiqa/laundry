@@ -26,7 +26,7 @@ import {
 import type { Day } from "@/shared/lib/dates";
 
 /** From the first instant up to, but not including, the last. Voided payments are left out. */
-export const listPayments = (db: Executor, from: Date, until: Date) =>
+export const listPayments = (db: Executor, shopId: string, from: Date, until: Date) =>
   db
     .select({
       orderId: payments.orderId,
@@ -38,7 +38,14 @@ export const listPayments = (db: Executor, from: Date, until: Date) =>
     })
     .from(payments)
     .innerJoin(orders, eq(orders.id, payments.orderId))
-    .where(and(gte(payments.paidAt, from), lt(payments.paidAt, until), isNull(payments.voidedAt)))
+    .where(
+      and(
+        eq(payments.shopId, shopId),
+        gte(payments.paidAt, from),
+        lt(payments.paidAt, until),
+        isNull(payments.voidedAt),
+      ),
+    )
     .orderBy(asc(payments.paidAt));
 
 /** What each line cost the customer in money, after kilos taken from a prepaid package. */
@@ -71,19 +78,24 @@ export async function listPayableLines(db: Executor, orderIds: string[]) {
     .where(inArray(orderItems.orderId, orderIds));
 }
 
-export const countNewOrders = (db: Executor, from: Day, to: Day) =>
-  db.$count(orders, and(between(orders.orderDate, from, to), isNull(orders.cancelledAt)));
+export const countNewOrders = (db: Executor, shopId: string, from: Day, to: Day) =>
+  db.$count(
+    orders,
+    and(eq(orders.shopId, shopId), between(orders.orderDate, from, to), isNull(orders.cancelledAt)),
+  );
 
-export async function sumReceivable(db: Executor) {
+export async function sumReceivable(db: Executor, shopId: string) {
   const [row] = await db
     .select({ sum: sql<number>`coalesce(sum(${orderBalances.balanceDue}), 0)::integer` })
     .from(orderBalances)
     .innerJoin(orders, eq(orders.id, orderBalances.orderId))
-    .where(and(isNull(orders.cancelledAt), gt(orderBalances.balanceDue, 0)));
+    .where(
+      and(eq(orders.shopId, shopId), isNull(orders.cancelledAt), gt(orderBalances.balanceDue, 0)),
+    );
   return row?.sum ?? 0;
 }
 
-export async function countAttention(db: Executor, now: Date) {
+export async function countAttention(db: Executor, shopId: string, now: Date) {
   const [row] = await db
     .select({
       late: sql<number>`count(*) filter (where ${orders.status} <> 'ready' and ${lt(orders.dueAt, now)})::integer`,
@@ -91,6 +103,8 @@ export async function countAttention(db: Executor, now: Date) {
       ready: sql<number>`count(*) filter (where ${orders.status} = 'ready')::integer`,
     })
     .from(orders)
-    .where(and(ne(orders.status, "completed"), isNull(orders.cancelledAt)));
+    .where(
+      and(eq(orders.shopId, shopId), ne(orders.status, "completed"), isNull(orders.cancelledAt)),
+    );
   return row ?? { late: 0, held: 0, ready: 0 };
 }

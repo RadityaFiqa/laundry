@@ -12,6 +12,7 @@ import {
   unitLabel,
 } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/confirm-button";
 import { LoadState } from "@/shared/ui/feedback";
@@ -28,6 +29,7 @@ type Tile = {
 };
 
 function Tiles({ title, tiles }: { title: string; tiles: Tile[] }) {
+  const { path } = useShop();
   if (tiles.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
@@ -36,7 +38,7 @@ function Tiles({ title, tiles }: { title: string; tiles: Tile[] }) {
         {tiles.map((tile) => (
           <li key={tile.id}>
             <Link
-              href={`/orders/new/weight?${tile.kind}=${tile.id}`}
+              href={path(`/orders/new/weight?${tile.kind}=${tile.id}`)}
               className={cn(
                 "flex h-full min-h-[84px] flex-col justify-between gap-2 rounded-lg px-3 py-2.5",
                 tile.quantity > 0
@@ -62,9 +64,10 @@ function Tiles({ title, tiles }: { title: string; tiles: Tile[] }) {
 }
 
 export function NewOrder() {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
-  const services = useQuery(trpc.catalog.services.queryOptions());
-  const packages = useQuery(trpc.promotions.packagesForSale.queryOptions());
+  const services = useQuery(trpc.catalog.services.queryOptions({ shop }));
+  const packages = useQuery(trpc.promotions.packagesForSale.queryOptions({ shop }));
   const draft = useDraft();
   if (!services.data) return <LoadState query={services} loading="Memuat layanan..." />;
   if (!packages.data) return <LoadState query={packages} loading="Memuat layanan..." />;
@@ -104,7 +107,7 @@ export function NewOrder() {
   return (
     <>
       <Card>
-        <Link href="/orders/new/customer" className="flex min-h-12 items-center gap-3">
+        <Link href={path("/orders/new/customer")} className="flex min-h-12 items-center gap-3">
           <User aria-hidden size={20} className="shrink-0" />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold text-[15px]">
@@ -131,7 +134,7 @@ export function NewOrder() {
         <ConfirmButton
           question="Kosongkan nota ini dan mulai dari awal?"
           confirm="Kosongkan"
-          onConfirm={clearDraft}
+          onConfirm={() => clearDraft(shop)}
         >
           Kosongkan nota
         </ConfirmButton>
@@ -144,7 +147,9 @@ export function NewOrder() {
         {chosen.length === 0 ? (
           <Button disabled>Periksa nota</Button>
         ) : (
-          <ButtonLink href={customer ? "/orders/new/review" : "/orders/new/customer?next=review"}>
+          <ButtonLink
+            href={customer ? path("/orders/new/review") : path("/orders/new/customer?next=review")}
+          >
             {customer ? "Periksa nota" : "Pilih pelanggan"}
           </ButtonLink>
         )}

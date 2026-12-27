@@ -10,6 +10,7 @@ import {
   lineTotal,
   type Unit,
 } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
 import { Keypad } from "@/shared/ui/keypad";
@@ -27,13 +28,14 @@ function QuantityForm({
   kind: DraftItem["kind"];
   current: number;
 }) {
+  const { shop, path } = useShop();
   const router = useRouter();
   const [text, setText] = useState(current > 0 ? String(current).replace(".", ",") : "");
   const quantity = Number(text.replace(",", ".")) || 0;
   const isWeight = product.unit === "kg";
   const save = (value: number) => {
-    setItem({ kind, id: product.id, quantity: value });
-    router.push("/orders/new");
+    setItem(shop, { kind, id: product.id, quantity: value });
+    router.push(path("/orders/new"));
   };
   return (
     <>
@@ -70,9 +72,10 @@ function QuantityForm({
 }
 
 export function EnterQuantity({ kind, id }: { kind: DraftItem["kind"]; id: string }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
-  const services = useQuery(trpc.catalog.services.queryOptions());
-  const packages = useQuery(trpc.promotions.packagesForSale.queryOptions());
+  const services = useQuery(trpc.catalog.services.queryOptions({ shop }));
+  const packages = useQuery(trpc.promotions.packagesForSale.queryOptions({ shop }));
   const draft = useDraft();
   const product: Product | undefined =
     kind === "service"
@@ -83,7 +86,7 @@ export function EnterQuantity({ kind, id }: { kind: DraftItem["kind"]; id: strin
   const query = kind === "service" ? services : packages;
   return (
     <>
-      <ScreenHeader title={product?.name ?? "Isi jumlah"} back="/orders/new" />
+      <ScreenHeader title={product?.name ?? "Isi jumlah"} back={path("/orders/new")} />
       {!query.data || draft === undefined ? (
         <LoadState query={query} />
       ) : product ? (

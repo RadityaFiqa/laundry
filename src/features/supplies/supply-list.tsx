@@ -6,6 +6,7 @@ import type { Supply } from "@/modules/supplies/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { formatNumber } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState, Notice, StaleNotice } from "@/shared/ui/feedback";
 import { FormError } from "@/shared/ui/field";
@@ -17,6 +18,7 @@ import { StatusChip } from "@/shared/ui/status-chip";
 const amountOf = (value: number, unit: string) => `${formatNumber(value)} ${unit}`;
 
 function CountForm({ supplies, onDone }: { supplies: Supply[]; onDone: () => void }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [counts, setCounts] = useState<Record<string, number | null>>({});
@@ -36,7 +38,7 @@ function CountForm({ supplies, onDone }: { supplies: Supply[]; onDone: () => voi
       className="flex flex-1 flex-col gap-3.5"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate({ counts: filled });
+        save.mutate({ shop, counts: filled });
       }}
     >
       <p className="text-[15px]">Isi yang sudah Anda hitung. Yang kosong tidak berubah.</p>
@@ -67,8 +69,9 @@ function CountForm({ supplies, onDone }: { supplies: Supply[]; onDone: () => voi
 }
 
 export function SupplyList() {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
-  const query = useQuery(trpc.supplies.list.queryOptions());
+  const query = useQuery(trpc.supplies.list.queryOptions({ shop }));
   const [counting, setCounting] = useState(false);
   if (!query.data) return <LoadState query={query} loading="Memuat stok..." />;
   const active = query.data.filter((item) => item.isActive);
@@ -97,7 +100,7 @@ export function SupplyList() {
             {active.map((item) => (
               <LinkRow
                 key={item.id}
-                href={`/supplies/${item.id}`}
+                href={path(`/supplies/${item.id}`)}
                 title={
                   <>
                     <span className="mr-3">{item.name}</span>
@@ -114,7 +117,7 @@ export function SupplyList() {
           </ul>
         </Card>
       )}
-      <ButtonLink size="md" variant="outline" href="/supplies/new">
+      <ButtonLink size="md" variant="outline" href={path("/supplies/new")}>
         <Plus aria-hidden size={20} />
         Tambah jenis bahan
       </ButtonLink>
@@ -127,7 +130,7 @@ export function SupplyList() {
             {unused.map((item) => (
               <LinkRow
                 key={item.id}
-                href={`/supplies/${item.id}`}
+                href={path(`/supplies/${item.id}`)}
                 title={item.name}
                 detail="Tidak dipakai lagi"
               />
@@ -141,7 +144,7 @@ export function SupplyList() {
             <Button variant="secondary" onClick={() => setCounting(true)}>
               Perbarui sisa
             </Button>
-            <ButtonLink href="/expenses/new?back=supplies">Beli bahan</ButtonLink>
+            <ButtonLink href={path("/expenses/new?back=supplies")}>Beli bahan</ButtonLink>
           </div>
         </ActionBar>
       )}

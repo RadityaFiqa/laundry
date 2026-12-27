@@ -5,19 +5,19 @@ import {
   periodInput,
   voidExpenseInput,
 } from "@/modules/expenses/contract";
-import { employeeProcedure, router } from "../init";
+import { router, shopProcedure } from "../init";
 
 export const expensesRouter = router({
-  list: employeeProcedure
+  list: shopProcedure
     .input(periodInput)
     .output(expenseOverviewSchema)
     .query(({ ctx, input }) => getExpenses(ctx.actor, input)),
 
-  record: employeeProcedure
+  record: shopProcedure
     .input(expenseInput)
-    .mutation(({ ctx, input }) => recordExpense(ctx.actor, input)),
+    .mutation(({ ctx, input: { shop: _shop, ...input } }) => recordExpense(ctx.actor, input)),
 
-  void: employeeProcedure
+  void: shopProcedure
     .input(voidExpenseInput)
     .mutation(({ ctx, input }) => voidExpense(ctx.actor, input.id, input.reason)),
 });

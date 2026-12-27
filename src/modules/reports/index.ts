@@ -1,3 +1,9 @@
 import "server-only";
 
-export { getDashboard, getReport, getReportDetails, type ReportDetails } from "./service";
+export {
+  getAllShops,
+  getDashboard,
+  getReport,
+  getReportDetails,
+  type ReportDetails,
+} from "./service";

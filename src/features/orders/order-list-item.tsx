@@ -3,6 +3,7 @@ import type { OrderCard } from "@/modules/orders/contract";
 import { cn } from "@/shared/lib/cn";
 import { dayOf } from "@/shared/lib/dates";
 import { formatRelative, formatTime } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { StatusChip } from "@/shared/ui/status-chip";
 import { LateChip, PaymentChip, StageChip } from "./order-chips";
 
@@ -22,11 +23,12 @@ export function OrderListItem({
   timeZone: string;
   now: number;
 }) {
+  const { path } = useShop();
   const ready = order.status === "ready" && !order.cancelled;
   return (
     <li>
       <Link
-        href={`/orders/${order.id}`}
+        href={path(`/orders/${order.id}`)}
         className={cn(
           "flex flex-col gap-1 rounded-lg border px-3.5 py-3",
           ready ? "border-highlight bg-highlight" : "border-border bg-surface",

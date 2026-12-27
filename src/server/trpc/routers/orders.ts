@@ -9,6 +9,7 @@ import {
   handOverOrder,
   holdOrder,
   listShelves,
+  listShopWorkloads,
   quoteOrder,
   releaseOrder,
   searchOrders,
@@ -27,58 +28,64 @@ import {
   quoteInput,
   quoteSchema,
   shelfListSchema,
+  shopWorkloadSchema,
 } from "@/modules/orders/contract";
-import { employeeProcedure, router } from "../init";
+import { employeeProcedure, router, shopProcedure } from "../init";
 
 const byId = z.object({ id: z.uuid() });
 
 export const ordersRouter = router({
-  board: employeeProcedure.output(orderBoardSchema).query(({ ctx }) => getOrderBoard(ctx.actor)),
+  /** Every branch this person may open, with its work at this moment. */
+  shops: employeeProcedure
+    .output(shopWorkloadSchema)
+    .query(({ ctx }) => listShopWorkloads(ctx.actor)),
 
-  search: employeeProcedure
+  board: shopProcedure.output(orderBoardSchema).query(({ ctx }) => getOrderBoard(ctx.actor)),
+
+  search: shopProcedure
     .input(z.object({ query: z.string().trim().min(1).max(80) }))
     .output(z.array(orderCardSchema))
     .query(({ ctx, input }) => searchOrders(ctx.actor, input.query)),
 
-  detail: employeeProcedure
+  detail: shopProcedure
     .input(byId)
     .output(orderDetailSchema)
     .query(({ ctx, input }) => getOrder(ctx.actor, input.id)),
 
-  shelves: employeeProcedure.output(shelfListSchema).query(({ ctx }) => listShelves(ctx.actor)),
+  shelves: shopProcedure.output(shelfListSchema).query(({ ctx }) => listShelves(ctx.actor)),
 
-  quote: employeeProcedure
+  quote: shopProcedure
     .input(quoteInput)
     .output(quoteSchema)
     .query(({ ctx, input }) => quoteOrder(ctx.actor, input)),
 
-  create: employeeProcedure
+  create: shopProcedure
     .input(createOrderInput)
     .output(orderDetailSchema)
     .mutation(({ ctx, input }) => createOrder(ctx.actor, input)),
 
-  changeStatus: employeeProcedure
+  changeStatus: shopProcedure
     .input(changeStatusInput.extend({ id: z.uuid() }))
     .mutation(({ ctx, input: { id, ...input } }) => changeOrderStatus(ctx.actor, id, input)),
 
-  changeStatuses: employeeProcedure
+  changeStatuses: shopProcedure
     .input(changeStatusesInput)
     .output(changeStatusesResult)
     .mutation(({ ctx, input }) => changeOrderStatuses(ctx.actor, input)),
 
-  hold: employeeProcedure
+  hold: shopProcedure
     .input(holdInput)
     .mutation(({ ctx, input }) => holdOrder(ctx.actor, input.id, input.reason)),
 
-  release: employeeProcedure
+  release: shopProcedure
     .input(byId)
     .mutation(({ ctx, input }) => releaseOrder(ctx.actor, input.id)),
 
-  handOver: employeeProcedure
+  handOver: shopProcedure
     .input(handoverInput)
     .mutation(({ ctx, input }) => handOverOrder(ctx.actor, input)),
 
-  cancel: employeeProcedure
+  cancel: shopProcedure
     .input(cancelInput)
     .mutation(({ ctx, input }) => cancelOrder(ctx.actor, input.id, input.reason)),
 });

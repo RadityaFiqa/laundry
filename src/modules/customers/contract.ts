@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { packagePurchaseSchema } from "@/modules/promotions/contract";
-import { phoneSchema } from "@/modules/shop/contract";
+import { phoneSchema } from "@/shared/lib/phone-schema";
 
 export const createCustomerInput = z.object({
   name: z.string().trim().min(1, "Isi nama pelanggan.").max(80),
@@ -28,7 +28,6 @@ export type CustomerFilter = z.infer<typeof customerFilterSchema>;
 const activity = z.object({
   /** Days since the last laundry came in, or null when there never was any. */
   daysAway: z.int().nullable(),
-  remindedAt: z.iso.datetime().nullable(),
 });
 
 export const listCustomersInput = z.object({
@@ -57,15 +56,5 @@ export const customerListSchema = z.object({
 export const customerDetailSchema = customerSchema.extend({
   ...activity.shape,
   timeZone: z.string(),
-  canRemind: z.boolean(),
   packages: z.array(packagePurchaseSchema),
-});
-
-export const reminderSchema = customerSchema.extend({
-  ...activity.shape,
-  timeZone: z.string(),
-  /** The first one is a plain reminder, the others add one offer. */
-  options: z.array(
-    z.object({ id: z.string(), label: z.string(), detail: z.string(), message: z.string() }),
-  ),
 });

@@ -6,5 +6,7 @@ export async function resetDatabase() {
   const { rows } = await db().execute<{ name: string }>(
     sql`select quote_ident(tablename) as name from pg_tables where schemaname = 'public'`,
   );
-  await db().execute(sql.raw(`truncate ${rows.map((r) => r.name).join(", ")} cascade`));
+  await db().execute(
+    sql.raw(`truncate ${rows.map((r) => r.name).join(", ")} restart identity cascade`),
+  );
 }

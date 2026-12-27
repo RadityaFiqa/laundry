@@ -2,7 +2,14 @@ import "server-only";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { can, type Employee, getSession, type Permission } from "@/modules/identity";
+import {
+  can,
+  type Employee,
+  enterShop,
+  getSession,
+  type Permission,
+  type ShopActor,
+} from "@/modules/identity";
 import { AppError } from "@/shared/lib/app-error";
 
 const secure = process.env.NODE_ENV === "production";
@@ -47,12 +54,11 @@ export async function requireEmployee(): Promise<Employee> {
 
 const STEP_PATH = {
   verify: "/login/verify",
-  setup: "/login/setup",
   password: "/login/password",
-  ready: "/orders",
+  ready: "/",
 } as const;
 
-/** For shop pages: sends people to whatever they still have to finish. */
+/** For pages about the whole laundry or the account: sends people to whatever they still have to finish. */
 export async function requirePageEmployee(permission?: Permission): Promise<Employee> {
   const session = await current();
   if (!session) redirect("/login");
@@ -61,10 +67,20 @@ export async function requirePageEmployee(permission?: Permission): Promise<Empl
   return session.employee;
 }
 
+/** For pages of one branch. */
+export async function requirePageShop(code: string, permission?: Permission): Promise<ShopActor> {
+  const employee = await requirePageEmployee(permission);
+  try {
+    return await enterShop(employee, code);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
+    throw error;
+  }
+}
+
 /** For the pages between the password and the shop. */
 export async function requirePageStep(step: Exclude<keyof typeof STEP_PATH, "ready">) {
   const session = await current();
   if (!session) redirect("/login");
-  if (step === "setup" && session.canSetUpTwoFactor) return;
   if (session.step !== step) redirect(STEP_PATH[session.step]);
 }

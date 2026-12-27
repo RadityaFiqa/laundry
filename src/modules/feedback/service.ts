@@ -1,8 +1,8 @@
 import "server-only";
-import { authorize, type Employee } from "@/modules/identity";
+import { authorize, type ShopActor } from "@/modules/identity";
 import { findTrackedOrder } from "@/modules/orders";
 import { findVoucherByFeedback, issueVoucher } from "@/modules/promotions";
-import { getShop } from "@/modules/shop";
+import { getShop } from "@/modules/shops";
 import { db, inTransaction } from "@/server/db/client";
 import { AppError } from "@/shared/lib/app-error";
 import { formatOrderNumber } from "@/shared/lib/order-number";
@@ -25,15 +25,17 @@ export async function submitFeedback({ code, ...input }: SubmitFeedbackInput) {
     if (!canReceive(order))
       throw new AppError("RULE_VIOLATION", "Feedback bisa diisi setelah cucian Anda terima.");
     const created = await repository.insert(tx, {
+      shopId: order.shopId,
       orderId: order.id,
       rating: input.rating,
       topics: [...new Set(input.topics)],
       comment: input.comment,
     });
     if (!created) return;
-    const shop = await getShop(tx);
+    const shop = await getShop(order.shopId, tx);
     if (shop.feedbackVoucherEnabled && shop.feedbackVoucherAmount && shop.feedbackVoucherValidDays)
       await issueVoucher(tx, {
+        shopId: order.shopId,
         customerId: order.customerId,
         feedbackId: created.id,
         amount: shop.feedbackVoucherAmount,
@@ -47,7 +49,10 @@ export async function submitFeedback({ code, ...input }: SubmitFeedbackInput) {
 export async function getFeedbackPage(code: string) {
   const order = await findTrackedOrder(code);
   if (!order) return null;
-  const [shop, sent] = await Promise.all([getShop(), repository.findByOrder(db(), order.id)]);
+  const [shop, sent] = await Promise.all([
+    getShop(order.shopId),
+    repository.findByOrder(db(), order.id),
+  ]);
   const voucher = sent ? await findVoucherByFeedback(sent.id) : undefined;
   return {
     shopName: shop.name,
@@ -62,16 +67,16 @@ export async function getFeedbackPage(code: string) {
   };
 }
 
-export async function getFeedbackInbox(actor: Employee) {
+export async function getFeedbackInbox(actor: ShopActor) {
   authorize(actor, "feedback:manage");
-  const [shop, rows] = await Promise.all([getShop(), repository.list(db(), 200)]);
+  const rows = await repository.list(db(), actor.shopId, 200);
   return {
-    timeZone: shop.timeZone,
+    timeZone: actor.timeZone,
     items: rows.map((row) => ({
       id: row.id,
       orderId: row.orderId,
       orderNumber: formatOrderNumber(row.orderDate, row.dailyNumber),
-      customer: { name: row.customerName, whatsapp: row.whatsapp },
+      customer: { name: row.customerName, whatsapp: row.whatsapp ?? "" },
       rating: row.rating,
       topics: feedbackTopicSchema.array().parse(row.topics),
       comment: row.comment,
@@ -82,10 +87,10 @@ export async function getFeedbackInbox(actor: Employee) {
   };
 }
 
-export async function resolveFeedback(actor: Employee, id: string) {
+export async function resolveFeedback(actor: ShopActor, id: string) {
   authorize(actor, "feedback:manage");
-  await inTransaction(actor.id, (tx) => repository.resolve(tx, id, actor.id));
+  await inTransaction(actor.id, (tx) => repository.resolve(tx, actor.shopId, id, actor.id));
 }
 
 /** For the reports module, which checks the role. */
-export const countFollowUp = () => repository.countFollowUp(db());
+export const countFollowUp = (shopId: string) => repository.countFollowUp(db(), shopId);

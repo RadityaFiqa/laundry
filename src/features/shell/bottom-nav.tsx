@@ -26,9 +26,11 @@ const ITEMS: {
 ];
 
 export function BottomNav({
+  shop,
   current,
   viewer,
 }: {
+  shop: string;
   current: (typeof ITEMS)[number]["href"];
   viewer: EmployeeRole;
 }) {
@@ -40,7 +42,7 @@ export function BottomNav({
       {ITEMS.filter((item) => item.roles.includes(viewer)).map(({ href, label, icon: Icon }) => (
         <Link
           key={href}
-          href={href}
+          href={`/s/${shop}${href}`}
           aria-current={href === current ? "page" : undefined}
           className={cn(
             "flex flex-1 flex-col items-center justify-center gap-1 text-[13px] leading-[18px]",

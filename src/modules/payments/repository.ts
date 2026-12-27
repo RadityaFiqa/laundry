@@ -4,14 +4,21 @@ import type { Executor } from "@/server/db/client";
 import { employees, orderBalances, orderItems, orders, payments } from "@/server/db/schema";
 import type { PaymentInput } from "./contract";
 
-export async function findById(db: Executor, id: string) {
-  const [row] = await db.select().from(payments).where(eq(payments.id, id));
+export async function findById(db: Executor, shopId: string, id: string) {
+  const [row] = await db
+    .select()
+    .from(payments)
+    .where(and(eq(payments.shopId, shopId), eq(payments.id, id)));
   return row;
 }
 
 /** Every payment change takes this lock, so the balance cannot move while it is checked. */
-export async function lockOrder(tx: Executor, orderId: string) {
-  const [row] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
+export async function lockOrder(tx: Executor, shopId: string, orderId: string) {
+  const [row] = await tx
+    .select()
+    .from(orders)
+    .where(and(eq(orders.shopId, shopId), eq(orders.id, orderId)))
+    .for("update");
   return row;
 }
 
@@ -25,7 +32,7 @@ export async function balanceOf(db: Executor, orderId: string) {
 
 export async function insert(
   db: Executor,
-  row: PaymentInput & { orderId: string; receivedBy: string },
+  row: PaymentInput & { shopId: string; orderId: string; receivedBy: string },
 ) {
   await db.insert(payments).values(row);
 }

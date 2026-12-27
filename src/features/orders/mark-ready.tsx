@@ -6,6 +6,7 @@ import { useState } from "react";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { openWhatsapp } from "@/shared/lib/open-whatsapp";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
 import { FormError } from "@/shared/ui/field";
@@ -14,13 +15,14 @@ import { ShelfPicker } from "./shelf-picker";
 import { useChangeStatus, useOrder } from "./use-order";
 
 export function MarkReady({ id, canMessage }: { id: string; canMessage: boolean }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const router = useRouter();
   const order = useOrder(id);
-  const shelves = useQuery(trpc.orders.shelves.queryOptions());
+  const shelves = useQuery(trpc.orders.shelves.queryOptions({ shop }));
   const change = useChangeStatus(id);
   const [shelf, setShelf] = useState<string | null>(null);
-  const back = `/orders/${id}`;
+  const back = path(`/orders/${id}`);
   if (!order.data || !shelves.data)
     return (
       <>
@@ -33,10 +35,10 @@ export function MarkReady({ id, canMessage }: { id: string; canMessage: boolean 
   const save = (message: boolean) => {
     if (!shelf) return;
     change.mutate(
-      { id, from: status, to: "ready", shelf },
+      { shop, id, from: status, to: "ready", shelf },
       {
         onSuccess: () => {
-          router.replace("/orders");
+          router.replace(path("/orders"));
           if (message) openWhatsapp(customer.whatsapp, messages.ready);
         },
       },

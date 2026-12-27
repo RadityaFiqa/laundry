@@ -31,6 +31,9 @@ const randomText = (length: number) =>
 export const newTemporaryPassword = () =>
   [randomText(4), randomText(4), randomText(4)].join("-").toLowerCase();
 
+/** For addresses: a branch, or the link that employees join with. */
+export const newCode = (length: number) => randomText(length).toLowerCase();
+
 export const newRecoveryCodes = () =>
   Array.from({ length: 10 }, () => randomText(RECOVERY_CODE_LENGTH));
 

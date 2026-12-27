@@ -12,7 +12,7 @@ export default async function PromotionsPage({ params }: PageProps<"/t/[code]/pr
   const { code } = await params;
   const tracking = await getTracking(code);
   if (!tracking) notFound();
-  const { promotions, packages } = await listPublicOffers(tracking.timeZone);
+  const { promotions, packages } = await listPublicOffers(tracking.shopId, tracking.timeZone);
   return (
     <Screen>
       <ScreenHeader title="Promo yang tersedia" back={`/t/${code}`} />

@@ -1,6 +1,6 @@
 import "server-only";
-import { authorize, type Employee } from "@/modules/identity";
-import { getShop } from "@/modules/shop";
+import { findServices } from "@/modules/catalog";
+import { authorize, type ShopActor } from "@/modules/identity";
 import { db, type Executor, inTransaction, type Transaction } from "@/server/db/client";
 import { AppError } from "@/shared/lib/app-error";
 import { addDays, type Day, dayOf, instantAt } from "@/shared/lib/dates";
@@ -44,15 +44,15 @@ const rewardOf = (rule: { percentOff: number | null; amountOff: number | null })
 
 // --- Owner: managing what is on offer
 
-export async function getPromotionOverview(actor: Employee) {
+export async function getPromotionOverview(actor: ShopActor) {
   authorize(actor, "promotions:manage");
   const now = new Date();
-  const { timeZone } = await getShop();
+  const { shopId, timeZone } = actor;
   const today = dayOf(now, timeZone);
   const [promotions, packages, owned] = await Promise.all([
-    repository.listPromotions(db()),
-    repository.listPackages(db()),
-    repository.countOwnedPackages(db(), now),
+    repository.listPromotions(db(), shopId),
+    repository.listPackages(db(), shopId),
+    repository.countOwnedPackages(db(), shopId, now),
   ]);
   return {
     today,
@@ -61,38 +61,47 @@ export async function getPromotionOverview(actor: Employee) {
   };
 }
 
-export async function savePromotion(actor: Employee, id: string | null, input: PromotionInput) {
+/** Only services of this branch can be discounted or sold in advance. */
+async function requireService(tx: Executor, { shopId }: ShopActor, id: string) {
+  if (!(await findServices(shopId, tx)).some((service) => service.id === id))
+    throw new AppError("NOT_FOUND", "Layanan tidak ditemukan.");
+}
+
+export async function savePromotion(actor: ShopActor, id: string | null, input: PromotionInput) {
   authorize(actor, "promotions:manage");
   await inTransaction(actor.id, async (tx) => {
-    if (!id) await repository.insertPromotion(tx, input);
-    else if (!(await repository.updatePromotion(tx, id, input)))
+    if (input.serviceId) await requireService(tx, actor, input.serviceId);
+    if (!id) await repository.insertPromotion(tx, actor.shopId, input);
+    else if (!(await repository.updatePromotion(tx, actor.shopId, id, input)))
       throw new AppError("NOT_FOUND", "Diskon tidak ditemukan.");
   });
 }
 
 /** Packages already sold keep the kilos and expiry date they were sold with. */
-export async function savePackage(actor: Employee, id: string | null, input: PackageInput) {
+export async function savePackage(actor: ShopActor, id: string | null, input: PackageInput) {
   authorize(actor, "promotions:manage");
   await inTransaction(actor.id, async (tx) => {
-    if (!id) await repository.insertPackage(tx, input);
-    else if (!(await repository.updatePackage(tx, id, input)))
+    await requireService(tx, actor, input.serviceId);
+    if (!id) await repository.insertPackage(tx, actor.shopId, input);
+    else if (!(await repository.updatePackage(tx, actor.shopId, id, input)))
       throw new AppError("NOT_FOUND", "Paket tidak ditemukan.");
   });
 }
 
 // --- Cashier: packages for sale and benefits for one order
 
-export async function findPackages(executor: Executor = db()) {
-  return (await repository.listPackages(executor)).map(toPackage);
+export async function findPackages(shopId: string, executor: Executor = db()) {
+  return (await repository.listPackages(executor, shopId)).map(toPackage);
 }
 
-export async function listPackagesForSale(actor: Employee) {
+export async function listPackagesForSale(actor: ShopActor) {
   authorize(actor, "orders:create");
-  return (await findPackages()).filter((item) => item.isActive);
+  return (await findPackages(actor.shopId)).filter((item) => item.isActive);
 }
 
 /** For the orders module, which checks the role. Everything this customer could use right now. */
 export async function listBenefits(input: {
+  shopId: string;
   customerId: string;
   lines: PricedLine[];
   timeZone: string;
@@ -102,7 +111,7 @@ export async function listBenefits(input: {
   const [vouchers, owned, promotions] = await Promise.all([
     repository.listVouchers(db(), input.customerId, now),
     repository.listOwnedPackages(db(), input.customerId, now),
-    repository.listPromotions(db()),
+    repository.listPromotions(db(), input.shopId),
   ]);
   const until = (date: Date) => formatLongDate(dayOf(date, input.timeZone));
   return [
@@ -149,6 +158,7 @@ export type PricedBenefit = {
 export async function priceBenefit(
   executor: Executor,
   input: {
+    shopId: string;
     customerId: string;
     benefit: BenefitInput;
     lines: PricedLine[];
@@ -187,7 +197,7 @@ export async function priceBenefit(
     refuse(blocked);
     return { ...discount, label: "Promo feedback", discountAmount: amount };
   }
-  const row = await repository.findPromotion(executor, benefit.id);
+  const row = await repository.findPromotion(executor, input.shopId, benefit.id);
   if (!row) throw gone("Diskon tidak ditemukan.");
   const { amount, blocked } = promotionDiscount(row, lines, dayOf(now, input.timeZone));
   refuse(blocked);
@@ -197,7 +207,12 @@ export async function priceBenefit(
 /** Uses up the benefit, in the transaction that stores the order. */
 export async function applyBenefit(
   tx: Transaction,
-  { benefit, customerId, orderId }: { benefit: PricedBenefit; customerId: string; orderId: string },
+  {
+    shopId,
+    benefit,
+    customerId,
+    orderId,
+  }: { shopId: string; benefit: PricedBenefit; customerId: string; orderId: string },
 ) {
   const { kind, id } = benefit.input;
   if (kind === "voucher") {
@@ -215,6 +230,7 @@ export async function applyBenefit(
   }
   if (kind === "package")
     await repository.insertPackageUsage(tx, {
+      shopId,
       customerPackageId: id,
       orderId,
       quantity: String(benefit.packageQuantity),
@@ -225,12 +241,15 @@ export async function applyBenefit(
 export async function activatePackages(
   tx: Transaction,
   input: {
+    shopId: string;
     customerId: string;
     timeZone: string;
     items: { orderItemId: string; packageId: string; count: number }[];
   },
 ) {
-  const known = new Map((await repository.listPackages(tx)).map((row) => [row.id, row]));
+  const known = new Map(
+    (await repository.listPackages(tx, input.shopId)).map((row) => [row.id, row]),
+  );
   const today = dayOf(new Date(), input.timeZone);
   await repository.insertOwnedPackages(
     tx,
@@ -238,6 +257,7 @@ export async function activatePackages(
       const sold = known.get(packageId);
       if (!sold) throw new AppError("NOT_FOUND", "Paket tidak ditemukan.");
       return {
+        shopId: input.shopId,
         customerId: input.customerId,
         packageId,
         orderItemId,
@@ -311,11 +331,11 @@ export async function findOpenVoucher(customerId: string) {
   return row && { amount: row.amount, expiresAt: row.expiresAt };
 }
 
-export async function listPublicOffers(timeZone: string) {
+export async function listPublicOffers(shopId: string, timeZone: string) {
   const today = dayOf(new Date(), timeZone);
   const [promotions, packages] = await Promise.all([
-    repository.listPromotions(db()),
-    findPackages(),
+    repository.listPromotions(db(), shopId),
+    findPackages(shopId),
   ]);
   return {
     promotions: promotions
@@ -330,11 +350,12 @@ export async function listPublicOffers(timeZone: string) {
 
 /** The feedback discount is given once per registered number, whatever happened to it since. */
 export const hasReceivedVoucher = async (customerId: string) =>
-  (await repository.countVouchers(db(), customerId)) > 0;
+  (await repository.countFeedbackVouchers(db(), customerId)) > 0;
 
 export async function issueVoucher(
   tx: Transaction,
   input: {
+    shopId: string;
     customerId: string;
     feedbackId: string;
     amount: number;
@@ -344,6 +365,7 @@ export async function issueVoucher(
 ) {
   const today = dayOf(new Date(), input.timeZone);
   await repository.insertVoucher(tx, {
+    shopId: input.shopId,
     customerId: input.customerId,
     feedbackId: input.feedbackId,
     amount: input.amount,

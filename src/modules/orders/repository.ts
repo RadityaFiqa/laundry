@@ -1,5 +1,20 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, max, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  max,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { Executor } from "@/server/db/client";
 import {
   customers,
@@ -32,41 +47,45 @@ const cardColumns = {
   balanceDue: orderBalances.balanceDue,
 };
 
-const cards = (db: Executor) =>
+const cards = (db: Executor, shopId: string, ...conditions: (SQL | undefined)[]) =>
   db
     .select(cardColumns)
     .from(orders)
     .innerJoin(customers, eq(customers.id, orders.customerId))
-    .innerJoin(orderBalances, eq(orderBalances.orderId, orders.id));
+    .innerJoin(orderBalances, eq(orderBalances.orderId, orders.id))
+    .where(and(eq(orders.shopId, shopId), ...conditions));
 
-export const listActive = (db: Executor) =>
-  cards(db)
-    .where(and(ne(orders.status, "completed"), isNull(orders.cancelledAt)))
-    .orderBy(asc(orders.dueAt));
+export const listActive = (db: Executor, shopId: string) =>
+  cards(db, shopId, ne(orders.status, "completed"), isNull(orders.cancelledAt)).orderBy(
+    asc(orders.dueAt),
+  );
+
+const inShop = (shopId: string, id: string) => and(eq(orders.shopId, shopId), eq(orders.id, id));
 
 const contains = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 
 /** By customer name or order number, including finished and cancelled orders. */
-export function search(db: Executor, query: string, limit: number) {
+export function search(db: Executor, shopId: string, query: string, limit: number) {
   const number = parseOrderNumber(query);
-  return cards(db)
-    .where(
-      or(
-        ilike(customers.name, contains(query)),
-        number
-          ? and(
-              eq(orders.dailyNumber, number.dailyNumber),
-              sql`to_char(${orders.orderDate}, 'DDMM') = ${number.day + number.month}`,
-            )
-          : undefined,
-        /^\d{1,4}$/.test(query) ? eq(orders.dailyNumber, Number(query)) : undefined,
-      ),
-    )
+  return cards(
+    db,
+    shopId,
+    or(
+      ilike(customers.name, contains(query)),
+      number
+        ? and(
+            eq(orders.dailyNumber, number.dailyNumber),
+            sql`to_char(${orders.orderDate}, 'DDMM') = ${number.day + number.month}`,
+          )
+        : undefined,
+      /^\d{1,4}$/.test(query) ? eq(orders.dailyNumber, Number(query)) : undefined,
+    ),
+  )
     .orderBy(desc(orders.receivedAt))
     .limit(limit);
 }
 
-export async function findDetail(db: Executor, id: string) {
+export async function findDetail(db: Executor, shopId: string, id: string) {
   const [row] = await db
     .select({
       ...cardColumns,
@@ -84,7 +103,7 @@ export async function findDetail(db: Executor, id: string) {
     .innerJoin(customers, eq(customers.id, orders.customerId))
     .innerJoin(orderBalances, eq(orderBalances.orderId, orders.id))
     .leftJoin(employees, eq(employees.id, orders.cancelledBy))
-    .where(eq(orders.id, id));
+    .where(inShop(shopId, id));
   return row;
 }
 
@@ -123,11 +142,11 @@ export const listEvents = (db: Executor, orderId: string) =>
     .where(eq(orderStatusEvents.orderId, orderId))
     .orderBy(asc(orderStatusEvents.id));
 
-export async function countPerShelf(db: Executor) {
+export async function countPerShelf(db: Executor, shopId: string) {
   const rows = await db
     .select({ shelf: orders.shelf, total: count() })
     .from(orders)
-    .where(and(eq(orders.status, "ready"), isNull(orders.cancelledAt)))
+    .where(and(eq(orders.shopId, shopId), eq(orders.status, "ready"), isNull(orders.cancelledAt)))
     .groupBy(orders.shelf);
   return new Map(rows.map((row) => [row.shelf, row.total]));
 }
@@ -138,12 +157,12 @@ export async function lockNewId(tx: Executor, id: string) {
 }
 
 /** The counter row stays locked until the transaction ends, so no two orders share a number. */
-export async function takeDailyNumber(tx: Executor, orderDate: Day) {
+export async function takeDailyNumber(tx: Executor, shopId: string, orderDate: Day) {
   const [row] = await tx
     .insert(dailyOrderCounters)
-    .values({ orderDate, lastNumber: 1 })
+    .values({ shopId, orderDate, lastNumber: 1 })
     .onConflictDoUpdate({
-      target: dailyOrderCounters.orderDate,
+      target: [dailyOrderCounters.shopId, dailyOrderCounters.orderDate],
       set: { lastNumber: sql`${dailyOrderCounters.lastNumber} + 1` },
     })
     .returning({ number: dailyOrderCounters.lastNumber });
@@ -154,15 +173,16 @@ export async function takeDailyNumber(tx: Executor, orderDate: Day) {
 export async function insertOrder(
   tx: Executor,
   order: typeof orders.$inferInsert & { status: OrderStatus },
-  items: Omit<typeof orderItems.$inferInsert, "orderId">[],
+  items: Omit<typeof orderItems.$inferInsert, "orderId" | "shopId">[],
 ) {
+  const { shopId } = order;
   await tx.insert(orders).values(order);
   await tx
     .insert(orderStatusEvents)
-    .values({ orderId: order.id, status: order.status, changedBy: order.createdBy });
+    .values({ shopId, orderId: order.id, status: order.status, changedBy: order.createdBy });
   return tx
     .insert(orderItems)
-    .values(items.map((item) => ({ ...item, orderId: order.id })))
+    .values(items.map((item) => ({ ...item, shopId, orderId: order.id })))
     .returning({
       id: orderItems.id,
       packageId: orderItems.packageId,
@@ -171,14 +191,14 @@ export async function insertOrder(
 }
 
 /** Locks the row until the transaction ends. */
-export async function lockById(tx: Executor, id: string) {
-  const [row] = await tx.select().from(orders).where(eq(orders.id, id)).for("update");
+export async function lockById(tx: Executor, shopId: string, id: string) {
+  const [row] = await tx.select().from(orders).where(inShop(shopId, id)).for("update");
   return row;
 }
 
 export async function saveStatus(
   tx: Executor,
-  input: { id: string; status: OrderStatus; shelf?: string; changedBy: string },
+  input: { shopId: string; id: string; status: OrderStatus; shelf?: string; changedBy: string },
 ) {
   await tx
     .update(orders)
@@ -188,9 +208,12 @@ export async function saveStatus(
       ...(input.status === "completed" ? { completedAt: new Date() } : {}),
     })
     .where(eq(orders.id, input.id));
-  await tx
-    .insert(orderStatusEvents)
-    .values({ orderId: input.id, status: input.status, changedBy: input.changedBy });
+  await tx.insert(orderStatusEvents).values({
+    shopId: input.shopId,
+    orderId: input.id,
+    status: input.status,
+    changedBy: input.changedBy,
+  });
 }
 
 export async function updateOrder(
@@ -207,6 +230,7 @@ export async function findByTrackingCode(db: Executor, code: string) {
   const [row] = await db
     .select({
       id: orders.id,
+      shopId: orders.shopId,
       customerId: orders.customerId,
       orderDate: orders.orderDate,
       dailyNumber: orders.dailyNumber,
@@ -230,4 +254,23 @@ export async function listNumbers(db: Executor, ids: string[]) {
     .select({ id: orders.id, orderDate: orders.orderDate, dailyNumber: orders.dailyNumber })
     .from(orders)
     .where(inArray(orders.id, ids));
+}
+
+export async function countRunning(db: Executor, shopIds: string[], now: Date) {
+  if (shopIds.length === 0) return [];
+  return db
+    .select({
+      shopId: orders.shopId,
+      running: sql<number>`count(*)::integer`,
+      late: sql<number>`count(*) filter (where ${orders.status} <> 'ready' and ${lt(orders.dueAt, now)})::integer`,
+    })
+    .from(orders)
+    .where(
+      and(
+        inArray(orders.shopId, shopIds),
+        ne(orders.status, "completed"),
+        isNull(orders.cancelledAt),
+      ),
+    )
+    .groupBy(orders.shopId);
 }

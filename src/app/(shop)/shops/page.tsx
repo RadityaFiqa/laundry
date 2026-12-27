@@ -1,31 +1,40 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { LogoutButton } from "@/features/auth/logout-button";
 import { ShopList } from "@/features/shops/shop-list";
 import { can } from "@/modules/identity";
 import { requirePageEmployee } from "@/server/http/session";
-import { getServerQueryClient, trpc } from "@/server/trpc/server";
+import { Hydrate } from "@/server/trpc/hydrate";
+import { trpc } from "@/server/trpc/server";
+import { ButtonLink } from "@/shared/ui/button";
+import { Screen } from "@/shared/ui/screen";
 
 export default async function ShopsPage() {
   const employee = await requirePageEmployee();
-  const queryClient = getServerQueryClient();
-  await queryClient.prefetchQuery(trpc.shops.list.queryOptions());
+  const isOwner = can(employee.role, "shops:manage");
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-3 p-4">
-      <header className="flex items-center justify-between gap-3">
+    <Screen>
+      <header className="flex items-center justify-between">
         <h1 className="font-bold text-2xl">Pilih cabang</h1>
-        <div className="flex items-center gap-2">
-          {can(employee.role, "employees:manage") && (
-            <Link href="/team" className="font-semibold text-[15px] text-primary">
-              Karyawan
-            </Link>
-          )}
-          <LogoutButton />
-        </div>
+        {isOwner && (
+          <Link
+            href="/shops/new"
+            className="-my-2 flex min-h-12 items-center gap-1 font-semibold text-[15px] text-primary-pressed"
+          >
+            <Plus aria-hidden size={20} />
+            Tambah
+          </Link>
+        )}
       </header>
-      <HydrationBoundary state={dehydrate(queryClient)}>
-        <ShopList canManage={can(employee.role, "shops:manage")} />
-      </HydrationBoundary>
-    </main>
+      <Hydrate load={(client) => [client.prefetchQuery(trpc.orders.shops.queryOptions())]}>
+        <ShopList />
+      </Hydrate>
+      {isOwner && (
+        <ButtonLink size="md" variant="secondary" href="/dashboard">
+          Ringkasan semua cabang
+        </ButtonLink>
+      )}
+      <LogoutButton />
+    </Screen>
   );
 }

@@ -57,3 +57,6 @@ const isRealDay = (value: string) =>
   new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
 export const isDay = (value: unknown): value is Day =>
   typeof value === "string" && isRealDay(value);
+
+/** For a laundry that has no branch yet. */
+export const DEFAULT_TIME_ZONE = "Asia/Jakarta";

@@ -174,3 +174,7 @@ export const handoverInput = z.object({
   payment: paymentInput.nullable(),
 });
 export type HandoverInput = z.infer<typeof handoverInput>;
+
+export const shopWorkloadSchema = z.array(
+  z.object({ code: z.string(), name: z.string(), running: z.int(), late: z.int() }),
+);

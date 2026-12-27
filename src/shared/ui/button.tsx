@@ -1,5 +1,6 @@
+"use client";
 import Link from "next/link";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useSyncExternalStore } from "react";
 import { cn } from "@/shared/lib/cn";
 
 const VARIANTS = {
@@ -19,14 +20,36 @@ const look = ({ variant = "primary", size = "lg" }: Look, className?: string) =>
     className,
   );
 
-export function Button({ variant, size, className, ...props }: ComponentProps<"button"> & Look) {
+const never = () => () => {};
+/** False in the server-rendered page, until the browser has taken over. */
+const useHydrated = () =>
+  useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+
+/**
+ * A submit button works only once the page has loaded. Before that the browser would send the form
+ * by itself, and put a password or a phone number in the address.
+ */
+export function Button({
+  variant,
+  size,
+  className,
+  disabled,
+  ...props
+}: ComponentProps<"button"> & Look) {
+  const isEarly = !useHydrated() && props.type === "submit";
   return (
     <button
       type="button"
       {...props}
+      disabled={disabled || isEarly}
       className={cn(
         look({ variant, size }, className),
-        "disabled:cursor-default disabled:border-transparent disabled:bg-status-received disabled:text-text-muted",
+        !isEarly &&
+          "disabled:cursor-default disabled:border-transparent disabled:bg-status-received disabled:text-text-muted",
       )}
     />
   );

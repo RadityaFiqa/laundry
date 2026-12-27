@@ -7,7 +7,10 @@ import { FOLLOW_UP_RATING, type SubmitFeedbackInput } from "./contract";
 /** Returns nothing when this order already has feedback. */
 export async function insert(
   db: Executor,
-  row: Pick<SubmitFeedbackInput, "rating" | "topics" | "comment"> & { orderId: string },
+  row: Pick<SubmitFeedbackInput, "rating" | "topics" | "comment"> & {
+    shopId: string;
+    orderId: string;
+  },
 ) {
   const [created] = await db
     .insert(feedback)
@@ -24,7 +27,7 @@ export async function findByOrder(db: Executor, orderId: string) {
 
 const needsFollowUp = sql`${feedback.rating} <= ${FOLLOW_UP_RATING} and ${feedback.resolvedAt} is null`;
 
-export const list = (db: Executor, limit: number) =>
+export const list = (db: Executor, shopId: string, limit: number) =>
   db
     .select({
       id: feedback.id,
@@ -44,14 +47,16 @@ export const list = (db: Executor, limit: number) =>
     .innerJoin(orders, eq(orders.id, feedback.orderId))
     .innerJoin(customers, eq(customers.id, orders.customerId))
     .leftJoin(employees, eq(employees.id, feedback.resolvedBy))
+    .where(eq(feedback.shopId, shopId))
     .orderBy(desc(needsFollowUp), desc(feedback.submittedAt))
     .limit(limit);
 
-export const countFollowUp = (db: Executor) => db.$count(feedback, needsFollowUp);
+export const countFollowUp = (db: Executor, shopId: string) =>
+  db.$count(feedback, and(eq(feedback.shopId, shopId), needsFollowUp));
 
-export async function resolve(db: Executor, id: string, resolvedBy: string) {
+export async function resolve(db: Executor, shopId: string, id: string, resolvedBy: string) {
   await db
     .update(feedback)
     .set({ resolvedAt: new Date(), resolvedBy })
-    .where(and(eq(feedback.id, id), isNull(feedback.resolvedAt)));
+    .where(and(eq(feedback.shopId, shopId), eq(feedback.id, id), isNull(feedback.resolvedAt)));
 }

@@ -2,7 +2,13 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { findServices } from "@/modules/catalog";
 import { getCustomer } from "@/modules/customers";
-import { authorize, type Employee, recordActivity } from "@/modules/identity";
+import {
+  authorize,
+  type Employee,
+  listShops,
+  recordActivity,
+  type ShopActor,
+} from "@/modules/identity";
 import {
   getBalance,
   listOrderPayments,
@@ -20,7 +26,7 @@ import {
   priceBenefit,
   releaseBenefits,
 } from "@/modules/promotions";
-import { fillMessage, getShop, PACKAGE_MESSAGE } from "@/modules/shop";
+import { describeToday, fillMessage, getShop, PACKAGE_MESSAGE } from "@/modules/shops";
 import { db, type Executor, inTransaction } from "@/server/db/client";
 import { env } from "@/server/env";
 import { AppError } from "@/shared/lib/app-error";
@@ -55,9 +61,13 @@ import * as repository from "./repository";
 type Line = PricedLine & { packageId: string | null; name: string; turnaroundDays: number };
 
 /** Names and prices always come from the database. The phone only sends ids and quantities. */
-async function priceItems(executor: Executor, items: OrderItemInput[]): Promise<Line[]> {
-  const services = new Map((await findServices(executor)).map((row) => [row.id, row]));
-  const packages = new Map((await findPackages(executor)).map((row) => [row.id, row]));
+async function priceItems(
+  executor: Executor,
+  shopId: string,
+  items: OrderItemInput[],
+): Promise<Line[]> {
+  const services = new Map((await findServices(shopId, executor)).map((row) => [row.id, row]));
+  const packages = new Map((await findPackages(shopId, executor)).map((row) => [row.id, row]));
   return items.map(({ kind, id, quantity }) => {
     if (kind === "package") {
       const item = packages.get(id);
@@ -94,15 +104,27 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 const longestOf = (lines: Line[]) => Math.max(0, ...lines.map((line) => line.turnaroundDays));
 
 /** What the order would cost now. Saving works it out again. */
-export async function quoteOrder(actor: Employee, input: QuoteInput): Promise<Quote> {
+export async function quoteOrder(actor: ShopActor, input: QuoteInput): Promise<Quote> {
   authorize(actor, "orders:create");
-  const [{ timeZone }, lines] = await Promise.all([getShop(), priceItems(db(), input.items)]);
+  const { shopId, timeZone } = actor;
+  const [lines] = await Promise.all([
+    priceItems(db(), shopId, input.items),
+    // Refuses a customer of another branch, whose packages and discounts would show here.
+    getCustomer(db(), shopId, input.customerId),
+  ]);
   const now = new Date();
   const { customerId } = input;
   const [options, priced] = await Promise.all([
-    listBenefits({ customerId, lines, timeZone }),
+    listBenefits({ shopId, customerId, lines, timeZone }),
     input.benefit
-      ? priceBenefit(db(), { customerId, benefit: input.benefit, lines, timeZone, lock: false })
+      ? priceBenefit(db(), {
+          shopId,
+          customerId,
+          benefit: input.benefit,
+          lines,
+          timeZone,
+          lock: false,
+        })
       : null,
   ]);
   const subtotal = sum(lines.map((line) => line.subtotal));
@@ -123,11 +145,12 @@ export async function quoteOrder(actor: Employee, input: QuoteInput): Promise<Qu
   };
 }
 
-export async function createOrder(actor: Employee, input: CreateOrderInput) {
+export async function createOrder(actor: ShopActor, input: CreateOrderInput) {
   authorize(actor, "orders:create");
+  const { shopId, timeZone } = actor;
   await inTransaction(actor.id, async (tx) => {
     await repository.lockNewId(tx, input.id);
-    const stored = await repository.findDetail(tx, input.id);
+    const stored = await repository.findDetail(tx, shopId, input.id);
     if (stored) {
       if (stored.total === input.expectedTotal) return;
       // Saved earlier while the connection dropped, and changed on the phone since.
@@ -137,13 +160,13 @@ export async function createOrder(actor: Employee, input: CreateOrderInput) {
       );
     }
 
-    const { timeZone } = await getShop(tx);
     const now = new Date();
     const orderDate = dayOf(now, timeZone);
-    const customer = await getCustomer(tx, input.customerId);
-    const lines = await priceItems(tx, input.items);
+    const customer = await getCustomer(tx, shopId, input.customerId);
+    const lines = await priceItems(tx, shopId, input.items);
     const benefit = input.benefit
       ? await priceBenefit(tx, {
+          shopId,
           customerId: customer.id,
           benefit: input.benefit,
           lines,
@@ -169,9 +192,10 @@ export async function createOrder(actor: Employee, input: CreateOrderInput) {
     const saved = await repository.insertOrder(
       tx,
       {
+        shopId,
         id: input.id,
         orderDate,
-        dailyNumber: await repository.takeDailyNumber(tx, orderDate),
+        dailyNumber: await repository.takeDailyNumber(tx, shopId, orderDate),
         trackingCode: randomBytes(17).toString("base64url").slice(0, 22),
         customerId: customer.id,
         status: hasLaundry ? "received" : "completed",
@@ -193,15 +217,17 @@ export async function createOrder(actor: Employee, input: CreateOrderInput) {
         quantity: String(line.quantity),
       })),
     );
-    if (benefit) await applyBenefit(tx, { benefit, customerId: customer.id, orderId: input.id });
+    if (benefit)
+      await applyBenefit(tx, { shopId, benefit, customerId: customer.id, orderId: input.id });
     await activatePackages(tx, {
+      shopId,
       customerId: customer.id,
       timeZone,
       items: saved.flatMap(({ id, packageId, quantity }) =>
         packageId ? [{ orderItemId: id, packageId, count: Number(quantity) }] : [],
       ),
     });
-    await recordActivity(tx, { actorId: actor.id, action: "order_created", subjectId: input.id });
+    await recordActivity(tx, actor, { action: "order_created", subjectId: input.id });
     if (input.payment) await recordPayment(tx, actor, input.id, input.payment);
   });
   return getOrder(actor, input.id);
@@ -241,23 +267,23 @@ async function toCards(rows: CardRow[]): Promise<OrderCard[]> {
   });
 }
 
-export async function getOrderBoard(actor: Employee): Promise<OrderBoard> {
+export async function getOrderBoard(actor: ShopActor): Promise<OrderBoard> {
   authorize(actor, "orders:read");
-  const [{ timeZone }, rows] = await Promise.all([getShop(), repository.listActive(db())]);
-  return { timeZone, orders: await toCards(rows) };
+  const rows = await repository.listActive(db(), actor.shopId);
+  return { timeZone: actor.timeZone, orders: await toCards(rows) };
 }
 
-export async function searchOrders(actor: Employee, query: string): Promise<OrderCard[]> {
+export async function searchOrders(actor: ShopActor, query: string): Promise<OrderCard[]> {
   authorize(actor, "orders:read");
-  return toCards(await repository.search(db(), query.trim(), 30));
+  return toCards(await repository.search(db(), actor.shopId, query.trim(), 30));
 }
 
-export async function getOrder(actor: Employee, id: string): Promise<OrderDetail> {
+export async function getOrder(actor: ShopActor, id: string): Promise<OrderDetail> {
   authorize(actor, "orders:read");
-  const row = await repository.findDetail(db(), id);
+  const row = await repository.findDetail(db(), actor.shopId, id);
   if (!row) throw new AppError("NOT_FOUND", "Pesanan tidak ditemukan.");
   const [shop, [card], items, events, payments, benefitLabel, rewarded] = await Promise.all([
-    getShop(),
+    getShop(actor.shopId),
     toCards([row]),
     repository.listItems(db(), [id]),
     repository.listEvents(db(), id),
@@ -284,7 +310,7 @@ export async function getOrder(actor: Employee, id: string): Promise<OrderDetail
   return {
     ...card,
     timeZone: shop.timeZone,
-    customer: { name: row.customerName, whatsapp: row.whatsapp },
+    customer: { name: row.customerName, whatsapp: row.whatsapp ?? "" },
     receivedAt: row.receivedAt.toISOString(),
     completedAt: row.completedAt?.toISOString() ?? null,
     bagCount: row.bagCount,
@@ -318,33 +344,36 @@ export async function getOrder(actor: Employee, id: string): Promise<OrderDetail
   };
 }
 
-export async function listShelves(actor: Employee) {
+export async function listShelves(actor: ShopActor) {
   authorize(actor, "orders:read");
-  const [shop, used] = await Promise.all([getShop(), repository.countPerShelf(db())]);
+  const [shop, used] = await Promise.all([
+    getShop(actor.shopId),
+    repository.countPerShelf(db(), actor.shopId),
+  ]);
   return shop.shelves.map((name) => ({ name, orderCount: used.get(name) ?? 0 }));
 }
 
 // --- Changing orders
 
-async function lockOrder(tx: Executor, id: string) {
-  const order = await repository.lockById(tx, id);
+async function lockOrder(tx: Executor, shopId: string, id: string) {
+  const order = await repository.lockById(tx, shopId, id);
   if (!order) throw new AppError("NOT_FOUND", "Pesanan tidak ditemukan.");
   return order;
 }
 
-export async function changeOrderStatus(actor: Employee, id: string, input: ChangeStatusInput) {
+export async function changeOrderStatus(actor: ShopActor, id: string, input: ChangeStatusInput) {
   authorize(actor, "orders:advance");
   await inTransaction(actor.id, async (tx) => {
-    const order = await lockOrder(tx, id);
+    const order = await lockOrder(tx, actor.shopId, id);
     assertCanMove(order, input);
     await repository.saveStatus(tx, {
+      shopId: actor.shopId,
       id,
       status: input.to,
       shelf: input.shelf,
       changedBy: actor.id,
     });
-    await recordActivity(tx, {
-      actorId: actor.id,
+    await recordActivity(tx, actor, {
       action: "status_changed",
       subjectId: id,
       details: { status: input.to },
@@ -353,7 +382,10 @@ export async function changeOrderStatus(actor: Employee, id: string, input: Chan
 }
 
 /** Each order stands alone: one that cannot move does not stop the others. */
-export async function changeOrderStatuses(actor: Employee, { ids, ...input }: ChangeStatusesInput) {
+export async function changeOrderStatuses(
+  actor: ShopActor,
+  { ids, ...input }: ChangeStatusesInput,
+) {
   authorize(actor, "orders:advance");
   const failed: { id: string; message: string }[] = [];
   for (const id of new Set(ids))
@@ -377,34 +409,34 @@ export async function changeOrderStatuses(actor: Employee, { ids, ...input }: Ch
   };
 }
 
-export async function holdOrder(actor: Employee, id: string, reason: string) {
+export async function holdOrder(actor: ShopActor, id: string, reason: string) {
   authorize(actor, "orders:advance");
   await inTransaction(actor.id, async (tx) => {
-    const order = await lockOrder(tx, id);
+    const order = await lockOrder(tx, actor.shopId, id);
     assertNotCancelled(order);
     if (order.status === "completed")
       throw new AppError("RULE_VIOLATION", "Cucian ini sudah diserahkan.");
     if (order.holdReason) throw new AppError("CONFLICT", "Pesanan ini sudah ditahan.");
     await repository.updateOrder(tx, id, { holdReason: reason });
-    await recordActivity(tx, { actorId: actor.id, action: "order_held", subjectId: id });
+    await recordActivity(tx, actor, { action: "order_held", subjectId: id });
   });
 }
 
-export async function releaseOrder(actor: Employee, id: string) {
+export async function releaseOrder(actor: ShopActor, id: string) {
   authorize(actor, "orders:advance");
   await inTransaction(actor.id, async (tx) => {
-    const order = await lockOrder(tx, id);
+    const order = await lockOrder(tx, actor.shopId, id);
     if (!order.holdReason) return;
     await repository.updateOrder(tx, id, { holdReason: null });
-    await recordActivity(tx, { actorId: actor.id, action: "order_released", subjectId: id });
+    await recordActivity(tx, actor, { action: "order_released", subjectId: id });
   });
 }
 
 /** Takes the last payment and finishes the order together, or does neither. */
-export async function handOverOrder(actor: Employee, { id, payment }: HandoverInput) {
+export async function handOverOrder(actor: ShopActor, { id, payment }: HandoverInput) {
   authorize(actor, "payments:receive");
   await inTransaction(actor.id, async (tx) => {
-    const order = await lockOrder(tx, id);
+    const order = await lockOrder(tx, actor.shopId, id);
     // The same tap sent twice: the payment is stored, so the handover is too.
     if (order.status === "completed" && !order.cancelledAt) {
       const stored = await listOrderPayments(id, tx);
@@ -415,9 +447,13 @@ export async function handOverOrder(actor: Employee, { id, payment }: HandoverIn
     const balance = await getBalance(tx, id);
     if (balance > 0)
       throw new AppError("RULE_VIOLATION", `Masih ada sisa ${formatRupiah(balance)}. Lunasi dulu.`);
-    await repository.saveStatus(tx, { id, status: "completed", changedBy: actor.id });
-    await recordActivity(tx, {
-      actorId: actor.id,
+    await repository.saveStatus(tx, {
+      shopId: actor.shopId,
+      id,
+      status: "completed",
+      changedBy: actor.id,
+    });
+    await recordActivity(tx, actor, {
       action: "status_changed",
       subjectId: id,
       details: { status: "completed" },
@@ -426,10 +462,10 @@ export async function handOverOrder(actor: Employee, { id, payment }: HandoverIn
 }
 
 /** Payments, discount, and package kilos are undone with it. Nothing is deleted. */
-export async function cancelOrder(actor: Employee, id: string, reason: string) {
+export async function cancelOrder(actor: ShopActor, id: string, reason: string) {
   authorize(actor, "orders:cancel");
   await inTransaction(actor.id, async (tx) => {
-    const order = await lockOrder(tx, id);
+    const order = await lockOrder(tx, actor.shopId, id);
     if (order.cancelledAt) return;
     await releaseBenefits(tx, id);
     await voidOrderPayments(tx, id, {
@@ -441,7 +477,7 @@ export async function cancelOrder(actor: Employee, id: string, reason: string) {
       cancelReason: reason,
       cancelledBy: actor.id,
     });
-    await recordActivity(tx, { actorId: actor.id, action: "order_cancelled", subjectId: id });
+    await recordActivity(tx, actor, { action: "order_cancelled", subjectId: id });
   });
 }
 
@@ -457,12 +493,13 @@ export async function getTracking(code: string) {
   const row = await findTrackedOrder(code);
   if (!row) return null;
   const [shop, items, events] = await Promise.all([
-    getShop(),
+    getShop(row.shopId),
     repository.listItems(db(), [row.id]),
     repository.listEvents(db(), row.id),
   ]);
   const at = (status: string) => events.findLast((event) => event.status === status)?.occurredAt;
   return {
+    shopId: row.shopId,
     /** For looking up this customer's own packages on the server. Never shown. */
     customerId: row.customerId,
     number: formatOrderNumber(row.orderDate, row.dailyNumber),
@@ -486,7 +523,26 @@ export async function getTracking(code: string) {
     paid: row.paid ?? 0,
     balanceDue: row.balanceDue ?? 0,
     timeZone: shop.timeZone,
-    shop: { name: shop.name, whatsapp: shop.whatsapp, openingHours: shop.openingHours },
+    shop: {
+      name: shop.name,
+      whatsapp: shop.whatsapp,
+      openingHours: describeToday(shop.openingHours, new Date(), shop.timeZone),
+    },
   };
 }
 export type Tracking = NonNullable<Awaited<ReturnType<typeof getTracking>>>;
+
+/** For choosing a branch. Only the branches this person may open. */
+export async function listShopWorkloads(actor: Employee) {
+  authorize(actor, "orders:read");
+  const shops = await listShops(actor);
+  const counts = await repository.countRunning(
+    db(),
+    shops.map((shop) => shop.id),
+    new Date(),
+  );
+  return shops.map(({ id, code, name }) => {
+    const row = counts.find((count) => count.shopId === id);
+    return { code, name, running: row?.running ?? 0, late: row?.late ?? 0 };
+  });
+}

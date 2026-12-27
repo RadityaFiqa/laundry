@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { toDataURL } from "qrcode";
 import { buildLabelCode } from "../../src/printing/label-code";
-import { addOrder, fakePrinter, printed, stateOf } from "./helpers";
+import { addOrder, at, fakePrinter, printed, stateOf } from "./helpers";
 
 test.use({ storageState: stateOf("cashier") });
 
@@ -21,7 +21,7 @@ const fakeCamera = (page: Page, picture: string) =>
 
 test("sends the sample receipt and label to the printer", async ({ page }) => {
   await fakePrinter(page);
-  await page.goto("/settings/printer");
+  await page.goto(at("/settings/printer"));
   await page.getByRole("button", { name: "Cetak contoh struk" }).click();
   await expect(page.getByText("Sudah dikirim ke printer.")).toBeVisible();
   expect(await printed(page)).toContain("SISA                      35.600");
@@ -30,7 +30,7 @@ test("sends the sample receipt and label to the printer", async ({ page }) => {
 });
 
 test("reads a label with the camera, without any outside server", async ({ page }) => {
-  await page.goto("/orders");
+  await page.goto(at("/orders"));
   const { id, number } = await addOrder(page);
   await fakeCamera(page, await toDataURL(buildLabelCode({ orderId: id, bag: 1 }), { width: 440 }));
   const outside: string[] = [];
@@ -38,7 +38,7 @@ test("reads a label with the camera, without any outside server", async ({ page 
     const { protocol, hostname } = new URL(request.url());
     if (protocol.startsWith("http") && hostname !== "localhost") outside.push(request.url());
   });
-  await page.goto("/scan");
+  await page.goto(at("/scan"));
   await expect(page.getByText(number)).toBeVisible();
   await expect(page.getByText("Rina, kantong 1 dari 1")).toBeVisible();
   expect(outside).toEqual([]);
@@ -50,7 +50,7 @@ test("explains what to do when the camera is blocked", async ({ page }) => {
       throw new DOMException("", "NotAllowedError");
     };
   });
-  await page.goto("/scan");
+  await page.goto(at("/scan"));
   await expect(page.getByText("Kamera belum diizinkan.")).toBeVisible();
 });
 
@@ -59,7 +59,7 @@ test("keeps app files and a message for lost connections, never order data", asy
   page,
   context,
 }) => {
-  await page.goto("/orders");
+  await page.goto(at("/orders"));
   test.skip((await page.locator("nextjs-portal").count()) > 0, "development server");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect
@@ -77,7 +77,7 @@ test("keeps app files and a message for lost connections, never order data", asy
   for (const path of stored)
     expect(path).toMatch(/^\/(_next\/static\/|mascot\/|offline\.html$|icon-192\.png$)/);
   await context.setOffline(true);
-  await page.goto("/orders");
+  await page.goto(at("/orders"));
   await expect(page.getByRole("heading", { name: "Koneksi terputus" })).toBeVisible();
   await context.setOffline(false);
   await page.getByRole("link", { name: "Coba lagi" }).click();

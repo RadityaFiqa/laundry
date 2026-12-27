@@ -9,6 +9,7 @@ import { MAX_PERIOD_DAYS, type Period } from "@/modules/expenses/contract";
 import { cn } from "@/shared/lib/cn";
 import { type Day, daysBetween } from "@/shared/lib/dates";
 import { formatShortDate } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { ActionBar } from "@/shared/ui/screen";
 import {
@@ -49,6 +50,7 @@ export function PeriodPicker({
   initial: Period;
   today: Day;
 }) {
+  const { path } = useShop();
   const router = useRouter();
   const [from, setFrom] = useState<Day | undefined>(initial.from);
   const [to, setTo] = useState<Day | undefined>(initial.to);
@@ -141,7 +143,9 @@ export function PeriodPicker({
           disabled={!period || days > MAX_PERIOD_DAYS}
           onClick={() =>
             period &&
-            router.replace(`${PERIOD_SCREENS[screen].path}?from=${period.from}&to=${period.to}`)
+            router.replace(
+              path(`${PERIOD_SCREENS[screen].path}?from=${period.from}&to=${period.to}`),
+            )
           }
         >
           {period ? `Terapkan ${days} hari` : "Pilih tanggal dulu"}

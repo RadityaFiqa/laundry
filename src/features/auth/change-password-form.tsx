@@ -15,7 +15,7 @@ export function ChangePasswordForm() {
   const router = useRouter();
   const [mismatch, setMismatch] = useState(false);
   const change = useMutation(
-    trpc.auth.changePassword.mutationOptions({ onSuccess: () => router.replace("/orders") }),
+    trpc.auth.changePassword.mutationOptions({ onSuccess: () => router.replace("/") }),
   );
   return (
     <form

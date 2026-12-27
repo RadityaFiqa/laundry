@@ -6,6 +6,7 @@ import type { Customer } from "@/modules/customers/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { formatPhone } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
 import { Field, FormError } from "@/shared/ui/field";
@@ -13,11 +14,15 @@ import { ActionBar, Card } from "@/shared/ui/screen";
 
 /** Finds a customer, or registers a new one. */
 export function CustomerPicker({ onChoose }: { onChoose: (customer: Customer) => void }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const [text, setText] = useState("");
   const query = useDeferredValue(text.trim());
   const matches = useQuery(
-    trpc.customers.search.queryOptions({ query }, { placeholderData: (previous) => previous }),
+    trpc.customers.search.queryOptions(
+      { shop, query },
+      { placeholderData: (previous) => previous },
+    ),
   );
   const create = useMutation(trpc.customers.create.mutationOptions({ onSuccess: onChoose }));
 
@@ -68,7 +73,11 @@ export function CustomerPicker({ onChoose }: { onChoose: (customer: Customer) =>
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          create.mutate({ name: String(form.get("name")), whatsapp: String(form.get("whatsapp")) });
+          create.mutate({
+            shop,
+            name: String(form.get("name")),
+            whatsapp: String(form.get("whatsapp")),
+          });
         }}
       >
         <h2 className="font-semibold text-lg">Pelanggan baru</h2>

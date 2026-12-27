@@ -12,6 +12,7 @@ import { parseLabelCode } from "@/printing/label-code";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { AppError } from "@/shared/lib/app-error";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
 import { Field, FormError } from "@/shared/ui/field";
@@ -80,6 +81,7 @@ function FoundOrder({
   canPay: boolean;
   onAgain: () => void;
 }) {
+  const { shop, path } = useShop();
   const query = useOrder(found.orderId);
   const change = useChangeStatus(found.orderId);
   const order = query.data;
@@ -99,15 +101,15 @@ function FoundOrder({
     if (blocked || order.status === "completed") return null;
     if (order.status === "ready")
       return canPay ? (
-        <ButtonLink href={`/orders/${order.id}/handover`}>Serahkan cucian</ButtonLink>
+        <ButtonLink href={path(`/orders/${order.id}/handover`)}>Serahkan cucian</ButtonLink>
       ) : null;
     if (next === "ready")
-      return <ButtonLink href={`/orders/${order.id}/ready`}>Tandai siap</ButtonLink>;
+      return <ButtonLink href={path(`/orders/${order.id}/ready`)}>Tandai siap</ButtonLink>;
     return (
       next && (
         <Button
           disabled={change.isPending}
-          onClick={() => change.mutate({ id: order.id, from: order.status, to: next })}
+          onClick={() => change.mutate({ shop, id: order.id, from: order.status, to: next })}
         >
           Lanjut ke {STATUS_LABEL[next]}
         </Button>
@@ -140,7 +142,7 @@ function FoundOrder({
       <FormError message={errorMessage(change.error)} />
       {primary()}
       <div className="grid grid-cols-2 gap-2">
-        <ButtonLink size="md" variant="secondary" href={`/orders/${order.id}`}>
+        <ButtonLink size="md" variant="secondary" href={path(`/orders/${order.id}`)}>
           Buka pesanan
         </ButtonLink>
         <Button size="md" variant="secondary" onClick={onAgain}>
@@ -152,9 +154,12 @@ function FoundOrder({
 }
 
 function TypeNumber({ onFound }: { onFound: (found: Found) => void }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const [query, setQuery] = useState("");
-  const results = useQuery(trpc.orders.search.queryOptions({ query }, { enabled: query !== "" }));
+  const results = useQuery(
+    trpc.orders.search.queryOptions({ shop, query }, { enabled: query !== "" }),
+  );
   return (
     <>
       <form
@@ -200,6 +205,7 @@ function TypeNumber({ onFound }: { onFound: (found: Found) => void }) {
 }
 
 export function ScanScreen({ canPay }: { canPay: boolean }) {
+  const { path } = useShop();
   const [found, setFound] = useState<Found | null>(null);
   const [typing, setTyping] = useState(false);
   const read = useMutation({
@@ -225,7 +231,7 @@ export function ScanScreen({ canPay }: { canPay: boolean }) {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 bg-camera text-on-primary">
       <header className="flex items-center px-3 pt-2">
         <Link
-          href="/orders"
+          href={path("/orders")}
           aria-label="Tutup"
           className="grid size-12 place-items-center rounded-md"
         >

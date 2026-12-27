@@ -1,34 +1,36 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { ChevronsUpDown } from "lucide-react";
 import Link from "next/link";
-import { LogoutButton } from "@/features/auth/logout-button";
 import { OrderBoard } from "@/features/orders/order-board";
+import { BottomNav } from "@/features/shell/bottom-nav";
+import { ShopSwitcher } from "@/features/shell/shop-switcher";
 import { requirePageShop } from "@/server/http/session";
-import { getServerQueryClient, trpc } from "@/server/trpc/server";
+import { Hydrate } from "@/server/trpc/hydrate";
+import { trpc } from "@/server/trpc/server";
+import { Screen } from "@/shared/ui/screen";
 
-export default async function OrdersPage({ params }: { params: Promise<{ shop: string }> }) {
+export default async function OrdersPage({ params }: PageProps<"/s/[shop]/orders">) {
   const { shop } = await params;
   const actor = await requirePageShop(shop);
-  const queryClient = getServerQueryClient();
-  await queryClient.prefetchQuery(trpc.orders.board.queryOptions({ shop }));
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-3 p-4">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="font-bold text-2xl">Pesanan</h1>
-          <Link
-            href="/shops"
-            className="flex h-11 items-center gap-1 font-semibold text-[15px] text-primary"
-          >
-            {actor.shopName}
-            <ChevronsUpDown size={16} aria-label="Ganti cabang" />
-          </Link>
-        </div>
-        <LogoutButton />
+    <Screen nav>
+      <ShopSwitcher
+        shop={shop}
+        name={actor.shopName}
+        section="orders"
+        isOwner={actor.role === "owner"}
+      />
+      <header className="flex items-center justify-between">
+        <h1 className="font-bold text-2xl">Pesanan</h1>
+        <Link
+          href={`/s/${shop}/orders/bulk`}
+          className="-my-2 flex min-h-12 items-center font-semibold text-[15px] text-primary-pressed"
+        >
+          Pilih beberapa
+        </Link>
       </header>
-      <HydrationBoundary state={dehydrate(queryClient)}>
-        <OrderBoard shop={shop} renderedAt={Date.now()} />
-      </HydrationBoundary>
-    </main>
+      <Hydrate load={(client) => [client.prefetchQuery(trpc.orders.board.queryOptions({ shop }))]}>
+        <OrderBoard renderedAt={Date.now()} canCreate={actor.role !== "operator"} />
+      </Hydrate>
+      <BottomNav shop={shop} current="/orders" viewer={actor.role} />
+    </Screen>
   );
 }

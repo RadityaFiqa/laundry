@@ -1,5 +1,5 @@
 import "server-only";
-import { authorize, type Employee, recordActivity } from "@/modules/identity";
+import { authorize, recordActivity, type ShopActor } from "@/modules/identity";
 import { db, type Executor, inTransaction, type Transaction } from "@/server/db/client";
 import { AppError } from "@/shared/lib/app-error";
 import { formatRupiah } from "@/shared/lib/format";
@@ -12,11 +12,11 @@ import * as repository from "./repository";
  */
 export async function recordPayment(
   tx: Transaction,
-  actor: Employee,
+  actor: ShopActor,
   orderId: string,
   input: PaymentInput,
 ) {
-  const existing = await repository.findById(tx, input.id);
+  const existing = await repository.findById(tx, actor.shopId, input.id);
   if (existing) {
     if (existing.orderId !== orderId || existing.amount !== input.amount)
       throw new AppError("CONFLICT", "Pembayaran ini sudah tercatat. Muat ulang halamannya.");
@@ -26,9 +26,8 @@ export async function recordPayment(
   if (balance <= 0) throw new AppError("RULE_VIOLATION", "Nota ini sudah lunas.");
   if (input.amount > balance)
     throw new AppError("RULE_VIOLATION", `Pembayaran melebihi sisa ${formatRupiah(balance)}.`);
-  await repository.insert(tx, { ...input, orderId, receivedBy: actor.id });
-  await recordActivity(tx, {
-    actorId: actor.id,
+  await repository.insert(tx, { ...input, shopId: actor.shopId, orderId, receivedBy: actor.id });
+  await recordActivity(tx, actor, {
     action: "payment_received",
     subjectId: orderId,
     details: { amount: input.amount, method: input.method },
@@ -36,22 +35,22 @@ export async function recordPayment(
   return true;
 }
 
-export async function receivePayment(actor: Employee, orderId: string, input: PaymentInput) {
+export async function receivePayment(actor: ShopActor, orderId: string, input: PaymentInput) {
   authorize(actor, "payments:receive");
   await inTransaction(actor.id, async (tx) => {
-    const order = await repository.lockOrder(tx, orderId);
+    const order = await repository.lockOrder(tx, actor.shopId, orderId);
     if (!order) throw new AppError("NOT_FOUND", "Pesanan tidak ditemukan.");
     if (order.cancelledAt) throw new AppError("RULE_VIOLATION", "Nota ini sudah dibatalkan.");
     await recordPayment(tx, actor, orderId, input);
   });
 }
 
-export async function voidPayment(actor: Employee, id: string, reason: string) {
+export async function voidPayment(actor: ShopActor, id: string, reason: string) {
   authorize(actor, "payments:void");
   await inTransaction(actor.id, async (tx) => {
-    const payment = await repository.findById(tx, id);
+    const payment = await repository.findById(tx, actor.shopId, id);
     if (!payment) throw new AppError("NOT_FOUND", "Pembayaran tidak ditemukan.");
-    await repository.lockOrder(tx, payment.orderId);
+    await repository.lockOrder(tx, actor.shopId, payment.orderId);
     if (payment.voidedAt) return;
     if (await repository.sellsPackage(tx, payment.orderId))
       throw new AppError(
@@ -59,8 +58,7 @@ export async function voidPayment(actor: Employee, id: string, reason: string) {
         "Nota ini menjual paket. Batalkan notanya, bukan pembayarannya.",
       );
     await repository.voidPayments(tx, { id }, { voidedBy: actor.id, voidReason: reason });
-    await recordActivity(tx, {
-      actorId: actor.id,
+    await recordActivity(tx, actor, {
       action: "payment_voided",
       subjectId: payment.orderId,
       details: { amount: payment.amount, method: payment.method },

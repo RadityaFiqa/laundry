@@ -57,6 +57,13 @@
       "when": 1798388893918,
       "tag": "0007_customer_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798391425131,
+      "tag": "0008_businesses_and_shops",
+      "breakpoints": true
     }
   ]
 }

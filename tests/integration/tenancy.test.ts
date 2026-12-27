@@ -68,7 +68,11 @@ it("never mixes orders between branches or laundries", async () => {
 it("stops owners from managing people of another laundry", async () => {
   const owner = as(ours.owner);
   const { members } = await getTeam(owner);
-  expect(members.map((m) => m.email).sort()).toEqual(["raka@contoh.id", "wati@contoh.id"]);
+  expect(members.map((m) => m.email).sort()).toEqual([
+    "joko@contoh.id",
+    "raka@contoh.id",
+    "wati@contoh.id",
+  ]);
   await expect(createPasswordLink(owner, theirs.cashier.id)).rejects.toMatchObject({
     code: "NOT_FOUND",
   });
@@ -99,11 +103,13 @@ it("refuses rows that point to another branch, whatever the code does", async ()
 });
 
 it("gives a new branch its own copy of the prices", async () => {
-  const input = { name: "Cabang Barat", whatsapp: "6281100000000" };
+  const input = { name: "Cabang Barat", whatsapp: "6281100000000", address: null };
   const { code } = await createShop(as(ours.owner), input);
   const branch = await enterShop(as(ours.owner), code);
   const rows = await db().select().from(shopServices).where(sql`shop_id = ${branch.shopId}`);
-  expect(rows.map((r) => r.price)).toEqual([8000]);
+  expect(rows.map((r) => r.price).sort((a, b) => a - b)).toEqual(
+    ours.services.map((service) => service.price).sort((a, b) => a - b),
+  );
   await expect(createShop(as(ours.owner), input)).rejects.toMatchObject({ code: "CONFLICT" });
   await expect(createShop(as(ours.cashier), { ...input, name: "Lain" })).rejects.toMatchObject({
     code: "FORBIDDEN",
@@ -135,8 +141,7 @@ it("ties every table to a branch, a laundry, or a parent row", async () => {
     order by 1`);
   expect(rows.map((r) => r.name)).toEqual([
     "businesses",
-    "feedback", // through orders
-    "order_status_events", // through orders
+    "change_logs", // the audit log of every table
     "password_resets", // through employees
     "recovery_codes", // through employees
     "sessions", // through employees

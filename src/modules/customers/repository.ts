@@ -18,8 +18,15 @@ import type { Executor } from "@/server/db/client";
 import { customerPackageBalances, customers, orderItems, orders } from "@/server/db/schema";
 import type { CreateCustomerInput, CustomerFilter, UpdateCustomerInput } from "./contract";
 
-const columns = { id: customers.id, name: customers.name, whatsapp: customers.whatsapp };
+const columns = {
+  id: customers.id,
+  name: customers.name,
+  whatsapp: sql<string>`coalesce(${customers.whatsapp}, '')`,
+};
 const contains = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+
+/** Customers whose data was erased exist only to keep their old orders complete. */
+const known = (shopId: string) => and(eq(customers.shopId, shopId), isNull(customers.anonymizedAt));
 
 /** Part of the name, or at least three digits of the number. */
 function matches(query: string) {
@@ -32,12 +39,12 @@ function matches(query: string) {
     : undefined;
 }
 
-export function search(db: Executor, query: string, limit: number) {
+export function search(db: Executor, shopId: string, query: string, limit: number) {
   return db
     .select({ ...columns, orderCount: count(orders.id) })
     .from(customers)
     .leftJoin(orders, eq(orders.customerId, customers.id))
-    .where(matches(query))
+    .where(and(known(shopId), matches(query)))
     .groupBy(customers.id)
     .orderBy(
       sql`${customers.name} ilike ${contains(query).slice(1)} desc`,
@@ -64,6 +71,7 @@ const washing = (db: Executor) =>
 /** With the kilos left on packages that still count. */
 export function list(
   db: Executor,
+  shopId: string,
   input: { query: string; show: CustomerFilter; lapsedSince: Date; now: Date; limit: number },
 ) {
   const quota = db
@@ -92,7 +100,6 @@ export function list(
     db
       .select({
         ...columns,
-        remindedAt: customers.remindedAt,
         lastWashAt: washed.lastWashAt,
         orderCount: db.$count(orders, eq(orders.customerId, customers.id)),
         remaining: quota.remaining,
@@ -101,14 +108,11 @@ export function list(
       .from(customers)
       .leftJoin(quota, eq(quota.customerId, customers.id))
       .leftJoin(washed, eq(washed.customerId, customers.id))
-      .where(and(matches(input.query), only[input.show]))
-      // Who was not reminded yet comes first, then who left most recently.
+      .where(and(known(shopId), matches(input.query), only[input.show]))
+      // Who left most recently comes first.
       .orderBy(
         ...(input.show === "lapsed"
-          ? [
-              sql`${customers.remindedAt} asc nulls first`,
-              sql`coalesce(${washed.lastWashAt}, ${customers.createdAt}) desc`,
-            ]
+          ? [sql`coalesce(${washed.lastWashAt}, ${customers.createdAt}) desc`]
           : []),
         asc(sql`lower(${customers.name})`),
         asc(customers.id),
@@ -117,51 +121,52 @@ export function list(
   );
 }
 
-export async function findActivity(db: Executor, id: string) {
+export async function findActivity(db: Executor, shopId: string, id: string) {
   const washed = washing(db);
   const [row] = await db
     .select({
       ...columns,
       createdAt: customers.createdAt,
-      remindedAt: customers.remindedAt,
       lastWashAt: washed.lastWashAt,
       isHere: washed.isHere,
     })
     .from(customers)
     .leftJoin(washed, eq(washed.customerId, customers.id))
-    .where(eq(customers.id, id));
+    .where(and(known(shopId), eq(customers.id, id)));
   return row;
 }
 
-export async function markReminded(db: Executor, id: string, at: Date) {
-  await db.update(customers).set({ remindedAt: at }).where(eq(customers.id, id));
-}
-
-export async function findById(db: Executor, id: string) {
-  const [row] = await db.select(columns).from(customers).where(eq(customers.id, id));
+export async function findById(db: Executor, shopId: string, id: string) {
+  const [row] = await db
+    .select(columns)
+    .from(customers)
+    .where(and(known(shopId), eq(customers.id, id)));
   return row;
 }
 
 /** Returns nothing when the number is already registered. */
-export async function insert(db: Executor, input: CreateCustomerInput) {
+export async function insert(db: Executor, shopId: string, input: CreateCustomerInput) {
   const [row] = await db
     .insert(customers)
-    .values(input)
-    .onConflictDoNothing({ target: customers.whatsapp })
+    .values({ ...input, shopId })
+    .onConflictDoNothing({ target: [customers.shopId, customers.whatsapp] })
     .returning(columns);
   return row;
 }
 
-export async function findByWhatsapp(db: Executor, whatsapp: string) {
-  const [row] = await db.select(columns).from(customers).where(eq(customers.whatsapp, whatsapp));
+export async function findByWhatsapp(db: Executor, shopId: string, whatsapp: string) {
+  const [row] = await db
+    .select(columns)
+    .from(customers)
+    .where(and(eq(customers.shopId, shopId), eq(customers.whatsapp, whatsapp)));
   return row;
 }
 
-export async function update(db: Executor, { id, ...values }: UpdateCustomerInput) {
+export async function update(db: Executor, shopId: string, { id, ...values }: UpdateCustomerInput) {
   const [row] = await db
     .update(customers)
     .set(values)
-    .where(eq(customers.id, id))
+    .where(and(known(shopId), eq(customers.id, id)))
     .returning(columns);
   return row;
 }

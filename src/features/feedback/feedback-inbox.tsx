@@ -9,6 +9,7 @@ import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
 import { formatRelative } from "@/shared/lib/format";
 import { whatsappUrl } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState, Notice, StaleNotice } from "@/shared/ui/feedback";
 import { FormError } from "@/shared/ui/field";
@@ -45,6 +46,7 @@ function Item({
   onResolve: () => void;
   isBusy: boolean;
 }) {
+  const { path } = useShop();
   const { customer } = item;
   return (
     <li>
@@ -53,7 +55,7 @@ function Item({
           <div>
             <h2 className="font-semibold text-[15px]">{customer.name}</h2>
             <Link
-              href={`/orders/${item.orderId}`}
+              href={path(`/orders/${item.orderId}`)}
               className="-my-4 block py-4 font-medium text-[13px] text-text-muted"
             >
               Nota {item.orderNumber},{" "}
@@ -101,9 +103,10 @@ function Item({
 }
 
 export function FeedbackInbox({ renderedAt }: { renderedAt: number }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const inbox = useQuery(trpc.feedback.inbox.queryOptions());
+  const inbox = useQuery(trpc.feedback.inbox.queryOptions({ shop }));
   const [view, setView] = useState<"all" | "follow-up">("all");
   const resolve = useMutation(
     trpc.feedback.resolve.mutationOptions({
@@ -140,7 +143,7 @@ export function FeedbackInbox({ renderedAt }: { renderedAt: number }) {
             timeZone={inbox.data.timeZone}
             now={Math.max(renderedAt, inbox.dataUpdatedAt)}
             isBusy={resolve.isPending}
-            onResolve={() => resolve.mutate({ id: item.id })}
+            onResolve={() => resolve.mutate({ shop, id: item.id })}
           />
         ))}
       </ul>

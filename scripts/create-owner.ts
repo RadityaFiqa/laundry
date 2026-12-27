@@ -1,23 +1,35 @@
 import { createInterface } from "node:readline/promises";
-import { createFirstOwner } from "@/modules/identity/bootstrap";
-import { createEmployeeInput } from "@/modules/identity/contract";
+import { createBusiness } from "@/modules/identity/bootstrap";
+import { registerBusinessInput } from "@/modules/identity/contract";
 import { closeDb } from "@/server/db/client";
 import { AppError } from "@/shared/lib/app-error";
 
-/** Usage: pnpm run owner:create ["Name" email]. Asks for whatever is missing. */
-const [, , ...args] = process.argv;
-let [name, email] = args;
-if (!name || !email) {
+/**
+ * Makes a laundry with its first branch and owner without email, for a server that cannot send
+ * any. Usage: pnpm run owner:create ["Laundry" "Branch" whatsapp "Name" email].
+ */
+const QUESTIONS = [
+  "Nama laundry: ",
+  "Nama cabang pertama: ",
+  "WhatsApp cabang: ",
+  "Nama Pemilik: ",
+  "Email Pemilik: ",
+];
+const answers = process.argv.slice(2);
+if (answers.length < QUESTIONS.length) {
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
-  name ||= await prompt.question("Nama Pemilik: ");
-  email ||= await prompt.question("Email Pemilik: ");
+  for (const question of QUESTIONS.slice(answers.length))
+    answers.push(await prompt.question(question));
   prompt.close();
 }
-const input = createEmployeeInput.omit({ role: true }).safeParse({ name, email });
+const [businessName, shopName, whatsapp, name, email] = answers;
+const input = registerBusinessInput
+  .omit({ password: true })
+  .safeParse({ businessName, shop: { name: shopName, whatsapp }, name, email });
 try {
   if (!input.success) throw new AppError("VALIDATION", input.error.issues[0]?.message ?? "");
-  const { temporaryPassword } = await createFirstOwner(input.data);
-  console.log(`\nAkun Pemilik dibuat untuk ${input.data.email}`);
+  const { temporaryPassword } = await createBusiness(input.data);
+  console.log(`\nLaundry dan akun Pemilik dibuat untuk ${input.data.email}`);
   console.log(`Kata sandi sementara: ${temporaryPassword}`);
   console.log("Hanya tampil sekali. Masuk di aplikasi, lalu ikuti langkah di layar.");
 } catch (error) {

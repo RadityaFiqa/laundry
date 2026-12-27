@@ -1,22 +1,29 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, MapPin, Phone, Store } from "lucide-react";
-import type { ShopSettings } from "@/modules/shop/contract";
+import { MapPin, Phone, Store } from "lucide-react";
+import { useState } from "react";
+import { TIME_ZONE_LABEL } from "@/features/shops/labels";
+import { type ShopSettings, timeZoneSchema } from "@/modules/shops/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { formatPhone } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
+import { SelectField } from "@/shared/ui/choices";
 import { LoadState } from "@/shared/ui/feedback";
 import { Field, FormError } from "@/shared/ui/field";
 import { ActionBar } from "@/shared/ui/screen";
 import { SavedNote } from "./saved-note";
 
-function Form({ shop }: { shop: ShopSettings }) {
+function Form({ code, shop }: { code: string; shop: ShopSettings }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const [timeZone, setTimeZone] = useState(
+    timeZoneSchema.catch("Asia/Jakarta").parse(shop.timeZone),
+  );
   const save = useMutation(
-    trpc.shop.updateProfile.mutationOptions({
-      onSettled: () => queryClient.invalidateQueries({ queryKey: trpc.shop.pathKey() }),
+    trpc.shops.updateProfile.mutationOptions({
+      onSettled: () => queryClient.invalidateQueries({ queryKey: trpc.shops.pathKey() }),
     }),
   );
   return (
@@ -27,28 +34,31 @@ function Form({ shop }: { shop: ShopSettings }) {
         const form = new FormData(event.currentTarget);
         const text = (name: string) => String(form.get(name));
         save.mutate({
-          name: text("name"),
-          whatsapp: text("whatsapp"),
-          address: text("address"),
-          openingHours: text("openingHours"),
-          shelves: text("shelves")
-            .split(",")
-            .map((shelf) => shelf.trim())
-            .filter(Boolean),
+          shop: code,
+          profile: {
+            name: text("name"),
+            whatsapp: text("whatsapp"),
+            address: text("address"),
+            timeZone,
+            shelves: text("shelves")
+              .split(",")
+              .map((shelf) => shelf.trim())
+              .filter(Boolean),
+          },
         });
       }}
     >
       <Field
-        label="Nama toko"
+        label="Nama cabang"
         name="name"
-        placeholder="Laundry Bersih"
+        placeholder="Contoh: Cabang Melati"
         icon={Store}
         defaultValue={shop.name}
-        maxLength={40}
+        maxLength={80}
         required
       />
       <Field
-        label="WhatsApp toko"
+        label="WhatsApp cabang"
         name="whatsapp"
         placeholder="0812-0000-0000"
         type="tel"
@@ -65,13 +75,11 @@ function Form({ shop }: { shop: ShopSettings }) {
         defaultValue={shop.address ?? ""}
         maxLength={200}
       />
-      <Field
-        label="Jam buka"
-        name="openingHours"
-        icon={Clock}
-        placeholder="Setiap hari, 08.00 - 20.00"
-        defaultValue={shop.openingHours ?? ""}
-        maxLength={80}
+      <SelectField
+        label="Zona waktu"
+        value={timeZone}
+        onChange={(value) => setTimeZone(timeZoneSchema.parse(value))}
+        options={timeZoneSchema.options.map((value) => ({ value, label: TIME_ZONE_LABEL[value] }))}
       />
       <Field
         label="Rak"
@@ -93,7 +101,8 @@ function Form({ shop }: { shop: ShopSettings }) {
 }
 
 export function ShopProfile() {
+  const { shop } = useShop();
   const trpc = useTRPC();
-  const query = useQuery(trpc.shop.settings.queryOptions());
-  return query.data ? <Form shop={query.data} /> : <LoadState query={query} />;
+  const query = useQuery(trpc.shops.settings.queryOptions({ shop }));
+  return query.data ? <Form code={shop} shop={query.data} /> : <LoadState query={query} />;
 }

@@ -2,9 +2,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, Calendar, MapPin } from "lucide-react";
 import { useState } from "react";
-import type { ShopSettings } from "@/modules/shop/contract";
+import type { ShopSettings } from "@/modules/shops/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { ToggleCard } from "@/shared/ui/choices";
 import { LoadState, Notice } from "@/shared/ui/feedback";
@@ -13,7 +14,7 @@ import { NumberField } from "@/shared/ui/number-field";
 import { ActionBar } from "@/shared/ui/screen";
 import { SavedNote } from "./saved-note";
 
-function Form({ shop }: { shop: ShopSettings }) {
+function Form({ code, shop }: { code: string; shop: ShopSettings }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [enabled, setEnabled] = useState(shop.feedbackVoucherEnabled);
@@ -21,8 +22,8 @@ function Form({ shop }: { shop: ShopSettings }) {
   const [days, setDays] = useState(shop.feedbackVoucherValidDays);
   const [url, setUrl] = useState(shop.googleReviewUrl ?? "");
   const save = useMutation(
-    trpc.shop.updateFeedback.mutationOptions({
-      onSettled: () => queryClient.invalidateQueries({ queryKey: trpc.shop.pathKey() }),
+    trpc.shops.updateFeedback.mutationOptions({
+      onSettled: () => queryClient.invalidateQueries({ queryKey: trpc.shops.pathKey() }),
     }),
   );
   return (
@@ -31,10 +32,13 @@ function Form({ shop }: { shop: ShopSettings }) {
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate({
-          feedbackVoucherEnabled: enabled,
-          feedbackVoucherAmount: amount || null,
-          feedbackVoucherValidDays: days || null,
-          googleReviewUrl: url.trim() || null,
+          shop: code,
+          feedback: {
+            feedbackVoucherEnabled: enabled,
+            feedbackVoucherAmount: amount || null,
+            feedbackVoucherValidDays: days || null,
+            googleReviewUrl: url.trim() || null,
+          },
         });
       }}
     >
@@ -89,7 +93,8 @@ function Form({ shop }: { shop: ShopSettings }) {
 }
 
 export function FeedbackSettings() {
+  const { shop } = useShop();
   const trpc = useTRPC();
-  const shop = useQuery(trpc.shop.settings.queryOptions());
-  return shop.data ? <Form shop={shop.data} /> : <LoadState query={shop} />;
+  const query = useQuery(trpc.shops.settings.queryOptions({ shop }));
+  return query.data ? <Form code={shop} shop={query.data} /> : <LoadState query={query} />;
 }

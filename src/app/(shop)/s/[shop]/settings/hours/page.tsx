@@ -1,31 +1,17 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import Link from "next/link";
-import { notFound } from "next/navigation";
 import { OpeningHoursForm } from "@/features/shops/opening-hours-form";
-import { can } from "@/modules/identity";
 import { requirePageShop } from "@/server/http/session";
-import { getServerQueryClient, trpc } from "@/server/trpc/server";
+import { Hydrate } from "@/server/trpc/hydrate";
+import { trpc } from "@/server/trpc/server";
+import { Screen } from "@/shared/ui/screen";
 
-export default async function HoursPage({ params }: { params: Promise<{ shop: string }> }) {
+export default async function HoursPage({ params }: PageProps<"/s/[shop]/settings/hours">) {
   const { shop } = await params;
-  const actor = await requirePageShop(shop);
-  if (!can(actor.role, "shops:manage")) notFound();
-  const queryClient = getServerQueryClient();
-  await queryClient.prefetchQuery(trpc.shops.hours.queryOptions({ shop }));
+  const actor = await requirePageShop(shop, "shops:manage");
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-3 p-4">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="font-bold text-2xl">Jam buka</h1>
-          <p className="text-text-muted">{actor.shopName}</p>
-        </div>
-        <Link href="/shops" className="font-semibold text-[15px] text-primary">
-          Cabang
-        </Link>
-      </header>
-      <HydrationBoundary state={dehydrate(queryClient)}>
-        <OpeningHoursForm shop={shop} />
-      </HydrationBoundary>
-    </main>
+    <Screen>
+      <Hydrate load={(client) => [client.prefetchQuery(trpc.shops.hours.queryOptions({ shop }))]}>
+        <OpeningHoursForm name={actor.shopName} />
+      </Hydrate>
+    </Screen>
   );
 }

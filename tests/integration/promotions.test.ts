@@ -6,7 +6,7 @@ import {
   resolveFeedback,
   submitFeedback,
 } from "@/modules/feedback";
-import type { Employee } from "@/modules/identity";
+import type { ShopActor } from "@/modules/identity";
 import {
   cancelOrder,
   changeOrderStatus,
@@ -22,16 +22,15 @@ import {
   listPublicOffers,
   savePromotion,
 } from "@/modules/promotions";
-import { updateFeedbackSettings } from "@/modules/shop";
+import { updateFeedbackSettings } from "@/modules/shops";
 import { closeDb, db } from "@/server/db/client";
 import { feedback, vouchers } from "@/server/db/schema";
 import { cash, freshSeed, fulfilled, orderInput } from "./helpers";
 
 let data: Awaited<ReturnType<typeof freshSeed>>;
-let cashier: Employee;
-let owner: Employee;
+let cashier: ShopActor;
+let owner: ShopActor;
 let customerId: string;
-const as = ({ id, name, role }: Employee): Employee => ({ id, name, role });
 const wash = (quantity: number) => ({
   items: [{ kind: "service" as const, id: data.services[0]?.id ?? "", quantity }],
   customerId,
@@ -39,8 +38,8 @@ const wash = (quantity: number) => ({
 
 beforeEach(async () => {
   data = await freshSeed();
-  cashier = as(data.cashier);
-  owner = as(data.owner);
+  cashier = data.as.cashier;
+  owner = data.as.owner;
   customerId = data.orders[3]?.customerId ?? "";
 });
 afterAll(closeDb);
@@ -190,7 +189,7 @@ it("applies a percentage from its minimum on, inside its dates only", async () =
   await expect(
     createOrder(cashier, orderInput(data, { ...wash(10), benefit, expectedTotal: 72_000 })),
   ).rejects.toMatchObject({ code: "RULE_VIOLATION" });
-  expect((await listPublicOffers("Asia/Jakarta")).promotions).toEqual([]);
+  expect((await listPublicOffers(data.shop.id, "Asia/Jakarta")).promotions).toEqual([]);
   // The stored order keeps its discount.
   expect((await getOrder(cashier, order.id)).total).toBe(72_000);
 });

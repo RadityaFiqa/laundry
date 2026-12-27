@@ -8,7 +8,7 @@ export default function NotFound() {
       <Mascot pose="confused" className="h-52" />
       <h1 className="font-bold text-2xl">Halaman tidak ditemukan</h1>
       <p className="text-text-muted">Periksa lagi alamatnya, atau kembali ke halaman utama.</p>
-      <ButtonLink href="/orders">Ke halaman utama</ButtonLink>
+      <ButtonLink href="/">Ke halaman utama</ButtonLink>
     </Screen>
   );
 }

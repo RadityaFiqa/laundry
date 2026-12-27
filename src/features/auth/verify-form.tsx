@@ -17,7 +17,7 @@ export function VerifyForm() {
   const trpc = useTRPC();
   const router = useRouter();
   const verify = useMutation(
-    trpc.auth.verify.mutationOptions({ onSuccess: () => router.replace("/orders") }),
+    trpc.auth.verify.mutationOptions({ onSuccess: () => router.replace("/") }),
   );
   const recover = useMutation(trpc.auth.recover.mutationOptions());
 
@@ -28,15 +28,12 @@ export function VerifyForm() {
         <div className="text-center">
           <h2 className="font-bold text-2xl">Anda sudah masuk</h2>
           <p className="text-text-muted">
-            Sisa kode cadangan: {recover.data.remainingCodes}. Kalau HP lama hilang, pasang
-            Authenticator di HP baru sekarang.
+            Sisa kode cadangan: {recover.data.remainingCodes}. Kalau HP lama hilang, buka
+            Pengaturan, Keamanan akun. Matikan verifikasi, lalu aktifkan lagi di HP baru.
           </p>
         </div>
         <ActionBar>
-          <Button onClick={() => router.replace("/login/setup")}>Pasang di HP baru</Button>
-          <Button variant="secondary" onClick={() => router.replace("/orders")}>
-            Nanti saja
-          </Button>
+          <Button onClick={() => router.replace("/")}>Lanjut</Button>
         </ActionBar>
       </div>
     );

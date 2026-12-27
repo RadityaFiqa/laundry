@@ -6,6 +6,7 @@ import { useDeferredValue, useState } from "react";
 import type { OrderCard } from "@/modules/orders/contract";
 import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
+import { useShop } from "@/shared/lib/use-shop";
 import { ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
 import { OrderListItem } from "./order-list-item";
@@ -46,9 +47,10 @@ function List({
 }
 
 function SearchResults({ query, timeZone, now }: { query: string; timeZone: string; now: number }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
   const results = useQuery(
-    trpc.orders.search.queryOptions({ query }, { placeholderData: (previous) => previous }),
+    trpc.orders.search.queryOptions({ shop, query }, { placeholderData: (previous) => previous }),
   );
   if (!results.data) return <LoadState query={results} loading="Mencari..." />;
   if (results.data.length === 0)
@@ -57,8 +59,9 @@ function SearchResults({ query, timeZone, now }: { query: string; timeZone: stri
 }
 
 export function OrderBoard({ renderedAt, canCreate }: { renderedAt: number; canCreate: boolean }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
-  const board = useQuery(trpc.orders.board.queryOptions(undefined, { refetchInterval: 20_000 }));
+  const board = useQuery(trpc.orders.board.queryOptions({ shop }, { refetchInterval: 20_000 }));
   const [group, setGroup] = useState<Group>("all");
   const [text, setText] = useState("");
   const query = useDeferredValue(text.trim());
@@ -84,7 +87,7 @@ export function OrderBoard({ renderedAt, canCreate }: { renderedAt: number; canC
           className="h-[46px] w-full min-w-0 bg-transparent text-base text-text outline-none placeholder:text-text-muted"
         />
         <Link
-          href="/scan"
+          href={path("/scan")}
           aria-label="Pindai label"
           className="grid size-12 shrink-0 place-items-center rounded-md text-primary-pressed"
         >
@@ -141,7 +144,7 @@ export function OrderBoard({ renderedAt, canCreate }: { renderedAt: number; canC
       )}
       {canCreate && (
         <div className="sticky bottom-[88px] z-10 mt-auto">
-          <ButtonLink href="/orders/new">Nota baru</ButtonLink>
+          <ButtonLink href={path("/orders/new")}>Nota baru</ButtonLink>
         </div>
       )}
     </>

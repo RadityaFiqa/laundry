@@ -12,6 +12,7 @@ import { useTRPC } from "@/shared/api/trpc";
 import { dayOf } from "@/shared/lib/dates";
 import { formatQuantity, formatShortDate } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
 import { Field } from "@/shared/ui/field";
@@ -28,7 +29,7 @@ const EMPTY: Record<CustomerFilter, string> = {
 };
 
 function Row({
-  customer: { id, name, whatsapp, orderCount, quota, daysAway, remindedAt },
+  customer: { id, name, whatsapp, orderCount, quota, daysAway },
   lapsed,
   timeZone,
 }: {
@@ -36,23 +37,13 @@ function Row({
   lapsed: boolean;
   timeZone: string;
 }) {
+  const { path } = useShop();
   const dateOf = (instant: string) => formatShortDate(dayOf(new Date(instant), timeZone));
   if (lapsed)
-    return (
-      <LinkRow href={`/customers/${id}/remind`} title={name} detail={awayText(daysAway)}>
-        <span className="shrink-0 text-right">
-          <span className="block font-semibold text-[15px] text-primary-pressed">Ingatkan</span>
-          {remindedAt && (
-            <span className="block font-medium text-[13px] text-text-muted">
-              terakhir {dateOf(remindedAt)}
-            </span>
-          )}
-        </span>
-      </LinkRow>
-    );
+    return <LinkRow href={path(`/customers/${id}`)} title={name} detail={awayText(daysAway)} />;
   return (
     <LinkRow
-      href={`/customers/${id}`}
+      href={path(`/customers/${id}`)}
       title={name}
       detail={`${formatPhone(whatsapp)}, ${orderCount} nota`}
     >
@@ -71,6 +62,7 @@ function Row({
 }
 
 export function CustomerList({ initialShow }: { initialShow: CustomerFilter }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const [show, setShow] = useState(initialShow);
   const [days, setDays] = useState<Days>("30");
@@ -78,7 +70,7 @@ export function CustomerList({ initialShow }: { initialShow: CustomerFilter }) {
   const query = useDeferredValue(text.trim());
   const list = useQuery(
     trpc.customers.list.queryOptions(
-      { query, show, lapsedDays: show === "lapsed" ? Number(days) : LAPSED_DAYS },
+      { shop, query, show, lapsedDays: show === "lapsed" ? Number(days) : LAPSED_DAYS },
       { placeholderData: (previous) => previous },
     ),
   );
@@ -95,7 +87,11 @@ export function CustomerList({ initialShow }: { initialShow: CustomerFilter }) {
         onChange={(next) => {
           setShow(next);
           // So that going back returns to the same list.
-          window.history.replaceState(null, "", next === "all" ? "/customers" : `?show=${next}`);
+          window.history.replaceState(
+            null,
+            "",
+            next === "all" ? path("/customers") : `?show=${next}`,
+          );
         }}
       />
       {show === "lapsed" && (
@@ -151,7 +147,7 @@ export function CustomerList({ initialShow }: { initialShow: CustomerFilter }) {
         </>
       )}
       <div className="sticky bottom-[88px] z-10 mt-auto">
-        <ButtonLink href="/customers/packages/new">Tambah pelanggan paket</ButtonLink>
+        <ButtonLink href={path("/customers/packages/new")}>Tambah pelanggan paket</ButtonLink>
       </div>
     </>
   );

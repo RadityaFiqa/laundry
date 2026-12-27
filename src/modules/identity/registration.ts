@@ -1,14 +1,20 @@
 import "server-only";
-import { db } from "@/server/db/client";
+import { db, inTransaction } from "@/server/db/client";
 import { env } from "@/server/env";
 import { isMailEnabled, sendMail } from "@/server/mail";
 import { AppError } from "@/shared/lib/app-error";
-import type { ApproveInput, JoinInput, RegisterBusinessInput, Team } from "./contract";
-import { hashPassword, newCode, newToken } from "./crypto";
-import { authorize, MAX_PENDING_JOINS } from "./domain";
-import { type Delivery, mailPasswordLink } from "./password-links";
+import type { Employee } from "./access";
+import type {
+  ConfirmRegistrationInput,
+  EmployeeAccessInput,
+  JoinInput,
+  RegisterBusinessInput,
+} from "./contract";
+import { hashPassword, hashToken, newCode, verifyPassword } from "./crypto";
+import { authorize, MAX_PENDING_JOINS, UNFINISHED_DAYS } from "./domain";
+import { type Delivery, deadLink, mailLink, NOTHING_TO_SEND } from "./password-links";
 import * as repository from "./repository";
-import type { Employee } from "./service";
+import { openSession } from "./session-service";
 
 const accountExists = (to: string): Delivery => ({
   delivery: sendMail({
@@ -19,39 +25,94 @@ const accountExists = (to: string): Delivery => ({
 });
 
 /**
- * Creates a laundry with its first branch and owner. Nobody can sign in until the owner opens
- * the email link and chooses a password. The answer is the same for a known email.
+ * Creates a laundry with its first branch and owner. Nobody can sign in until the link in the
+ * email is opened. The answer is the same for a known email. Registering again before that
+ * replaces what was typed the first time, so a mistyped name or password is no dead end.
  */
 export async function registerBusiness(input: RegisterBusinessInput): Promise<Delivery> {
   if (!isMailEnabled())
     throw new AppError("RULE_VIOLATION", "Pendaftaran belum dibuka. Coba lagi nanti.");
-  const unusable = await hashPassword(newToken());
-  const created = await db().transaction(async (tx) => {
-    if (await repository.findByEmail(tx, input.email)) return undefined;
+  const now = new Date();
+  const passwordHash = await hashPassword(input.password);
+  const owner = await inTransaction(null, async (tx) => {
+    const known = await repository.findByEmail(tx, input.email);
+    if (known) {
+      const current = await repository.lockEmployee(tx, known.id);
+      if (!current || current.approvedAt || current.role !== "owner") return null;
+      const { businessId } = current;
+      await repository.updateBusiness(tx, businessId, { name: input.businessName });
+      await repository.updateFirstShop(tx, businessId, input.shop);
+      await repository.updateEmployee(tx, current.id, { name: input.name, passwordHash });
+      // An older email no longer opens it with the password that was replaced.
+      await repository.consumeLinksOf(tx, current.id, now);
+      return { ...current, name: input.name };
+    }
     const business = await repository.insertBusiness(tx, {
       name: input.businessName,
       joinCode: newCode(12),
     });
+    const created = await repository.insertEmployee(tx, {
+      businessId: business.id,
+      name: input.name,
+      email: input.email,
+      passwordHash,
+      role: "owner",
+    });
+    // Two forms with the same new email at once: the other one won.
+    if (!created) throw new AppError("CONFLICT", "Coba kirim sekali lagi.");
     await repository.insertFirstShop(tx, {
       ...input.shop,
       businessId: business.id,
       code: newCode(6),
     });
-    return repository.insertEmployee(tx, {
-      businessId: business.id,
-      name: input.name,
-      email: input.email,
-      passwordHash: unusable,
-      role: "owner",
-    });
+    return created;
   });
-  const owner = created ?? (await repository.findByEmail(db(), input.email));
-  if (!owner || owner.approvedAt || owner.role !== "owner") return accountExists(input.email);
-  return mailPasswordLink(
+  if (!owner) return accountExists(input.email);
+  return mailLink(
+    "/register/confirm",
     owner,
     "Selesaikan pendaftaran LaundryKu",
-    `Buka tautan ini untuk membuat kata sandi dan mulai memakai LaundryKu untuk ${input.businessName}:`,
+    `Buka tautan ini, lalu masukkan kata sandi yang Anda buat untuk mulai memakai LaundryKu di ${input.businessName}:`,
   );
+}
+
+/**
+ * The link proves the address, the password proves it is the same person who registered.
+ * Without the second check, a stranger could register somebody else's email with a password of
+ * their own and wait for the owner of that address to open the link.
+ */
+export async function confirmRegistration(
+  input: ConfirmRegistrationInput,
+  userAgent: string | null = null,
+) {
+  const now = new Date();
+  const result = await inTransaction(null, async (tx) => {
+    const id = await repository.consumeLink(tx, hashToken(input.token), now);
+    const owner = id && (await repository.lockEmployee(tx, id));
+    if (!owner || owner.approvedAt || owner.role !== "owner") throw deadLink();
+    if (!(await verifyPassword(owner.passwordHash, input.password)))
+      // Rolls back, so the link can be tried again until it expires.
+      throw new AppError(
+        "INVALID_CREDENTIALS",
+        "Kata sandi tidak sama dengan yang Anda buat saat mendaftar. Lupa? Daftar sekali lagi dengan email yang sama.",
+      );
+    await repository.updateEmployee(tx, owner.id, { approvedAt: now, passwordChangedAt: now });
+    await repository.insertActivity(tx, owner, {
+      action: "business_registered",
+      subjectId: owner.id,
+    });
+    return openSession(tx, owner, userAgent, now);
+  });
+  return result;
+}
+
+/** Runs once a day, see instrumentation.ts. */
+export async function removeUnfinished() {
+  const before = new Date(Date.now() - UNFINISHED_DAYS * 86_400_000);
+  return inTransaction(null, async (tx) => {
+    await repository.deleteExpired(tx, before);
+    return repository.deleteUnfinished(tx, before);
+  });
 }
 
 export async function getJoinPage(joinCode: string) {
@@ -63,11 +124,13 @@ export async function getJoinPage(joinCode: string) {
 /** Anyone with the link can ask to join, but nobody gets in before an owner approves. */
 export async function joinBusiness(input: JoinInput): Promise<Delivery> {
   const passwordHash = await hashPassword(input.password);
-  const created = await db().transaction(async (tx) => {
+  const created = await inTransaction(null, async (tx) => {
+    const found = await repository.findBusiness(tx, { joinCode: input.joinCode });
+    if (found) await repository.lockBusiness(tx, found.id);
+    // Read again under the lock: the link may have been replaced a moment ago.
     const business = await repository.findBusiness(tx, { joinCode: input.joinCode });
     if (!business || business.suspendedAt)
       throw new AppError("NOT_FOUND", "Tautan pendaftaran tidak berlaku. Minta yang baru.");
-    await repository.lockBusiness(tx, business.id);
     const full = (await repository.countPending(tx, business.id)) >= MAX_PENDING_JOINS;
     if (!business.registrationOpen || full)
       throw new AppError("RULE_VIOLATION", "Pendaftaran sedang ditutup. Hubungi Pemilik.");
@@ -80,75 +143,56 @@ export async function joinBusiness(input: JoinInput): Promise<Delivery> {
       role: "operator",
     });
   });
-  return created || !isMailEnabled() ? { delivery: Promise.resolve() } : accountExists(input.email);
-}
-
-export async function getTeam(actor: Employee): Promise<Team> {
-  authorize(actor, "employees:manage");
-  const [business, shops, people, assignments] = await Promise.all([
-    repository.findBusiness(db(), { id: actor.businessId }),
-    repository.listReachableShops(db(), actor),
-    repository.listEmployees(db(), actor.businessId),
-    repository.listAssignments(db(), actor.businessId),
-  ]);
-  if (!business) throw new AppError("NOT_FOUND", "Laundry tidak ditemukan.");
-  return {
-    joinLink: new URL(`/join/${business.joinCode}`, env().APP_ORIGIN).href,
-    registrationOpen: business.registrationOpen,
-    shops: shops.map(({ id, name }) => ({ id, name })),
-    pending: people
-      .filter((person) => !person.approvedAt)
-      .map(({ id, name, email }) => ({ id, name, email })),
-    members: people
-      .filter((person) => person.approvedAt)
-      .map(({ id, name, email, role, isActive, totpEnabledAt }) => ({
-        id,
-        name,
-        email,
-        role,
-        isActive,
-        twoFactorEnabled: totpEnabledAt !== null,
-        shopIds: assignments.filter((a) => a.employeeId === id).map((a) => a.shopId),
-      })),
-  };
+  return created || !isMailEnabled() ? NOTHING_TO_SEND : accountExists(input.email);
 }
 
 const alreadyHandled = () =>
   new AppError("CONFLICT", "Pendaftaran ini sudah ditangani. Data terbaru dimuat.");
 
-export async function approveEmployee(actor: Employee, input: ApproveInput) {
+export async function approveEmployee(actor: Employee, input: EmployeeAccessInput) {
   authorize(actor, "employees:manage");
   const { businessId } = actor;
-  await db().transaction(async (tx) => {
+  await inTransaction(actor.id, async (tx) => {
     if (!(await repository.approve(tx, businessId, input.id, input.role))) throw alreadyHandled();
     if (input.role !== "owner") {
       const assigned = await repository.assignShops(tx, businessId, input.id, input.shopIds);
       if (assigned === 0) throw new AppError("VALIDATION", "Pilih minimal satu cabang.");
     }
-    await repository.log(tx, {
-      businessId,
-      employeeId: actor.id,
-      action: `employee.approved.${input.role}`,
+    await repository.insertActivity(tx, actor, {
+      action: "employee_approved",
       subjectId: input.id,
+      details: { role: input.role },
     });
   });
 }
 
 export async function rejectEmployee(actor: Employee, id: string) {
   authorize(actor, "employees:manage");
-  const { businessId } = actor;
-  await db().transaction(async (tx) => {
-    if (!(await repository.deletePending(tx, businessId, id))) throw alreadyHandled();
-    await repository.log(tx, {
-      businessId,
-      employeeId: actor.id,
-      action: "employee.rejected",
-      subjectId: id,
-    });
+  await inTransaction(actor.id, async (tx) => {
+    if (!(await repository.deletePending(tx, actor.businessId, id))) throw alreadyHandled();
+    await repository.insertActivity(tx, actor, { action: "employee_rejected", subjectId: id });
   });
 }
 
 export async function setRegistrationOpen(actor: Employee, open: boolean) {
   authorize(actor, "employees:manage");
-  await repository.setRegistrationOpen(db(), actor.businessId, open);
+  await inTransaction(actor.id, async (tx) => {
+    await repository.updateBusiness(tx, actor.businessId, { registrationOpen: open });
+    await repository.insertActivity(tx, actor, {
+      action: open ? "registration_opened" : "registration_closed",
+      subjectId: actor.businessId,
+    });
+  });
+}
+
+/** The old link stops working at once. People who already asked to join stay on the list. */
+export async function replaceJoinLink(actor: Employee) {
+  authorize(actor, "employees:manage");
+  await inTransaction(actor.id, async (tx) => {
+    await repository.updateBusiness(tx, actor.businessId, { joinCode: newCode(12) });
+    await repository.insertActivity(tx, actor, {
+      action: "join_link_changed",
+      subjectId: actor.businessId,
+    });
+  });
 }

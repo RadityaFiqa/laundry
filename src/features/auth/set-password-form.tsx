@@ -1,12 +1,14 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import Link from "next/link";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
-import { Button } from "@/shared/ui/button";
-import { Field, FormError } from "@/shared/ui/field";
-import { Notice } from "@/shared/ui/notice";
+import { Button, ButtonLink } from "@/shared/ui/button";
+import { Notice } from "@/shared/ui/feedback";
+import { FormError } from "@/shared/ui/field";
 import { onSubmit } from "@/shared/ui/on-submit";
+import { ActionBar } from "@/shared/ui/screen";
+import { NewPasswordField } from "./new-password-field";
+import { News } from "./news";
 
 export function SetPasswordForm() {
   const trpc = useTRPC();
@@ -14,15 +16,18 @@ export function SetPasswordForm() {
 
   if (save.isSuccess)
     return (
-      <Notice title="Kata sandi tersimpan">
-        <Link href="/login" className="font-semibold text-primary">
-          Masuk dengan kata sandi baru
-        </Link>
-      </Notice>
+      <div className="flex flex-1 flex-col gap-4">
+        <News pose="happy" title="Kata sandi tersimpan">
+          Masuk lagi dengan kata sandi baru. HP lain sudah dikeluarkan dari akun ini.
+        </News>
+        <ActionBar>
+          <ButtonLink href="/login">Masuk</ButtonLink>
+        </ActionBar>
+      </div>
     );
   return (
     <form
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+      className="flex flex-1 flex-col gap-4"
       onSubmit={onSubmit((data) =>
         save.mutate({
           token: window.location.hash.slice(1),
@@ -30,22 +35,15 @@ export function SetPasswordForm() {
         }),
       )}
     >
-      <Field
-        label="Kata sandi, minimal 10 karakter"
-        name="password"
-        placeholder="Minimal 10 huruf atau angka"
-        type="password"
-        autoComplete="new-password"
-        minLength={10}
-        required
-      />
-      <p className="text-[13px] text-text-muted">
-        Semua HP yang sedang masuk ke akun ini akan keluar.
-      </p>
+      <h2 className="font-bold text-2xl">Buat kata sandi baru</h2>
+      <NewPasswordField label="Kata sandi baru" />
+      <Notice>Semua HP yang sedang masuk ke akun ini akan keluar.</Notice>
       <FormError message={errorMessage(save.error)} />
-      <Button type="submit" disabled={save.isPending}>
-        Simpan kata sandi
-      </Button>
+      <ActionBar>
+        <Button type="submit" disabled={save.isPending}>
+          Simpan kata sandi
+        </Button>
+      </ActionBar>
     </form>
   );
 }

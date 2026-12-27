@@ -1,9 +1,17 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { encryptSecret, hashPassword, newTotpSecret, totpFor } from "@/modules/identity/crypto";
+import {
+  encryptSecret,
+  hashPassword,
+  newCode,
+  newTotpSecret,
+  totpFor,
+} from "@/modules/identity/crypto";
 import { closeDb, db } from "@/server/db/client";
 import {
+  businesses,
   customers,
   dailyOrderCounters,
+  employeeShops,
   employees,
   orderItems,
   orderStatusEvents,
@@ -12,60 +20,111 @@ import {
   payments,
   promotions,
   services,
-  shop,
+  shopOpeningHours,
+  shopServices,
+  shops,
 } from "@/server/db/schema";
 import { addDays, dayOf } from "@/shared/lib/dates";
-import { SHOP, serviceRows } from "./shop-data";
+import { HOURS, SERVICES, SHOP } from "./shop-data";
 
 const one = <T>(rows: T[]) => rows[0] as T;
 
 /** Sample data for development and tests. Never run it on the shop's database. */
 const STAGES = ["received", "washing", "drying", "ironing", "packing", "ready"] as const;
 
-export async function seed() {
+/** One laundry with two branches. The cashier uses two-step verification, the others do not. */
+export async function seed(name = "LaundryKu", domain = "contoh.id") {
   const database = db();
   const password = randomBytes(9).toString("base64url");
+  const passwordHash = await hashPassword(password);
   const secret = newTotpSecret();
   const today = dayOf(new Date(), SHOP.timeZone);
-  await database.insert(shop).values(SHOP);
-  const cashier = one(
+  const business = one(
     await database
-      .insert(employees)
-      .values({
-        name: "Wati",
-        role: "cashier",
-        email: "wati@contoh.id",
-        passwordHash: await hashPassword(password),
-        totpSecretEncrypted: encryptSecret(secret),
-        totpEnabledAt: new Date(),
-      })
+      .insert(businesses)
+      .values({ name, joinCode: newCode(12) })
       .returning(),
   );
-  // Development accounts share one password and one Authenticator key.
-  const [owner, operator] = (await database
+  const businessId = business.id;
+  const [shop, secondShop] = (await database
+    .insert(shops)
+    .values(
+      ["Pusat", "Cabang Timur"].map((branch, index) => ({
+        ...SHOP,
+        businessId,
+        code: newCode(6),
+        name: branch,
+        createdAt: new Date(Date.now() + index),
+      })),
+    )
+    .returning()) as [typeof shops.$inferSelect, typeof shops.$inferSelect];
+  await database
+    .insert(shopOpeningHours)
+    .values([shop, secondShop].flatMap(({ id }) => HOURS.map((day) => ({ shopId: id, ...day }))));
+  const [cashier, owner, operator] = (await database
     .insert(employees)
     .values(
       (
         [
-          ["Raka", "owner", "raka@contoh.id"],
-          ["Joko", "operator", "joko@contoh.id"],
+          ["Wati", "cashier", "wati"],
+          ["Raka", "owner", "raka"],
+          ["Joko", "operator", "joko"],
         ] as const
-      ).map(([name, role, email]) => ({
-        name,
+      ).map(([person, role, mailbox]) => ({
+        businessId,
+        name: person,
         role,
-        email,
-        passwordHash: cashier.passwordHash,
-        totpSecretEncrypted: encryptSecret(secret),
-        totpEnabledAt: new Date(),
+        email: `${mailbox}@${domain}`,
+        passwordHash,
+        approvedAt: new Date(),
+        ...(role === "cashier" && {
+          totpSecretEncrypted: encryptSecret(secret),
+          totpEnabledAt: new Date(),
+        }),
       })),
     )
-    .returning()) as [typeof cashier, typeof cashier];
-  const catalog = await database.insert(services).values(serviceRows()).returning();
+    .returning()) as [
+    typeof employees.$inferSelect,
+    typeof employees.$inferSelect,
+    typeof employees.$inferSelect,
+  ];
+  await database
+    .insert(employeeShops)
+    .values([cashier, operator].map(({ id }) => ({ businessId, employeeId: id, shopId: shop.id })));
+  // Later rows get a later time, so lists keep this order.
+  const rows = await database
+    .insert(services)
+    .values(
+      SERVICES.map(({ name: title, unit }, index) => ({
+        businessId,
+        name: title,
+        unit,
+        createdAt: new Date(Date.now() + index),
+      })),
+    )
+    .returning();
+  const catalog = rows.map((row, index) => {
+    const { price, turnaroundDays } = SERVICES[index] as (typeof SERVICES)[number];
+    return { ...row, price, turnaroundDays };
+  });
+  await database.insert(shopServices).values(
+    [shop, secondShop].flatMap(({ id }) =>
+      catalog.map(({ id: serviceId, price, turnaroundDays }) => ({
+        businessId,
+        shopId: id,
+        serviceId,
+        price,
+        turnaroundDays,
+      })),
+    ),
+  );
   const service = catalog[0] as (typeof catalog)[number];
+  const shopId = shop.id;
   const pack = one(
     await database
       .insert(packages)
       .values({
+        shopId,
         name: "Paket 20 kilo",
         serviceId: service.id,
         quantity: "20",
@@ -78,6 +137,7 @@ export async function seed() {
     await database
       .insert(promotions)
       .values({
+        shopId,
         name: "Akhir tahun",
         percentOff: 10,
         minSubtotal: 50_000,
@@ -95,17 +155,18 @@ export async function seed() {
   const created: { id: string; trackingCode: string; customerId: string }[] = [];
   for (const [
     index,
-    [name, status, hours, holdReason, quantity, paid, shelf],
+    [customerName, status, hours, holdReason, quantity, paid, shelf],
   ] of samples.entries()) {
     const customer = one(
       await database
         .insert(customers)
-        .values({ name, whatsapp: `62811000000${index}` })
+        .values({ shopId, name: customerName, whatsapp: `62811000000${index}` })
         .returning(),
     );
     const id = randomUUID();
     const trackingCode = randomBytes(17).toString("base64url").slice(0, 22);
     await database.insert(orders).values({
+      shopId,
       id,
       trackingCode,
       orderDate: today,
@@ -118,6 +179,7 @@ export async function seed() {
       createdBy: cashier.id,
     });
     await database.insert(orderItems).values({
+      shopId,
       orderId: id,
       serviceId: service.id,
       itemName: service.name,
@@ -128,6 +190,7 @@ export async function seed() {
     const passed = STAGES.slice(0, STAGES.indexOf(status) + 1);
     await database.insert(orderStatusEvents).values(
       passed.map((stage, step) => ({
+        shopId,
         orderId: id,
         status: stage,
         changedBy: cashier.id,
@@ -136,6 +199,7 @@ export async function seed() {
     );
     if (paid > 0)
       await database.insert(payments).values({
+        shopId,
         id: randomUUID(),
         orderId: id,
         amount: paid,
@@ -146,17 +210,20 @@ export async function seed() {
   }
   // Registered a while ago and never came: someone to remind.
   await database.insert(customers).values({
+    shopId,
     name: "Bu Wulan",
     whatsapp: "628110000099",
     createdAt: new Date(Date.now() - 45 * 86_400_000),
   });
   await database
     .insert(dailyOrderCounters)
-    .values({ orderDate: today, lastNumber: samples.length });
+    .values({ shopId, orderDate: today, lastNumber: samples.length });
   return {
     email: cashier.email,
     password,
     secret,
+    shop,
+    secondShop,
     uri: totpFor(cashier.email, secret).toString(),
     cashier,
     owner,

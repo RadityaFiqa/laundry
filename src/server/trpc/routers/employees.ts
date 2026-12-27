@@ -1,50 +1,62 @@
 import { z } from "zod";
 import {
-  changeRole,
-  createEmployee,
-  listEmployees,
+  approveEmployee,
+  changeAccess,
+  createPasswordLink,
+  getTeam,
   listRecentChanges,
-  resetPassword,
+  rejectEmployee,
+  replaceJoinLink,
   resetTwoFactor,
   setEmployeeActive,
+  setRegistrationOpen,
 } from "@/modules/identity";
 import {
   activitySchema,
-  createEmployeeInput,
-  employeeListSchema,
-  employeeRoleSchema,
-  temporaryPasswordSchema,
+  employeeAccessInput,
+  passwordLinkSchema,
+  teamSchema,
 } from "@/modules/identity/contract";
 import { employeeProcedure, router } from "../init";
 
 const byId = z.object({ id: z.uuid() });
 
+/** People belong to the laundry, not to one branch. */
 export const employeesRouter = router({
-  list: employeeProcedure.output(employeeListSchema).query(({ ctx }) => listEmployees(ctx.actor)),
+  team: employeeProcedure.output(teamSchema).query(({ ctx }) => getTeam(ctx.actor)),
 
   recentChanges: employeeProcedure
     .output(activitySchema)
     .query(({ ctx }) => listRecentChanges(ctx.actor)),
 
-  create: employeeProcedure
-    .input(createEmployeeInput)
-    .output(temporaryPasswordSchema)
-    .mutation(({ ctx, input }) => createEmployee(ctx.actor, input)),
+  approve: employeeProcedure
+    .input(employeeAccessInput)
+    .mutation(({ ctx, input }) => approveEmployee(ctx.actor, input)),
 
-  changeRole: employeeProcedure
-    .input(byId.extend({ role: employeeRoleSchema }))
-    .mutation(({ ctx, input }) => changeRole(ctx.actor, input.id, input.role)),
+  reject: employeeProcedure
+    .input(byId)
+    .mutation(({ ctx, input }) => rejectEmployee(ctx.actor, input.id)),
+
+  changeAccess: employeeProcedure
+    .input(employeeAccessInput)
+    .mutation(({ ctx, input }) => changeAccess(ctx.actor, input)),
 
   setActive: employeeProcedure
     .input(byId.extend({ isActive: z.boolean() }))
     .mutation(({ ctx, input }) => setEmployeeActive(ctx.actor, input.id, input.isActive)),
 
-  resetPassword: employeeProcedure
+  createPasswordLink: employeeProcedure
     .input(byId)
-    .output(temporaryPasswordSchema)
-    .mutation(({ ctx, input }) => resetPassword(ctx.actor, input.id)),
+    .output(passwordLinkSchema)
+    .mutation(({ ctx, input }) => createPasswordLink(ctx.actor, input.id)),
 
   resetTwoFactor: employeeProcedure
     .input(byId)
     .mutation(({ ctx, input }) => resetTwoFactor(ctx.actor, input.id)),
+
+  setRegistrationOpen: employeeProcedure
+    .input(z.object({ open: z.boolean() }))
+    .mutation(({ ctx, input }) => setRegistrationOpen(ctx.actor, input.open)),
+
+  replaceJoinLink: employeeProcedure.mutation(({ ctx }) => replaceJoinLink(ctx.actor)),
 });

@@ -7,6 +7,7 @@ import type { Period } from "@/modules/expenses/contract";
 import { useTRPC } from "@/shared/api/trpc";
 import type { Day } from "@/shared/lib/dates";
 import { formatRupiah } from "@/shared/lib/format";
+import { useShop } from "@/shared/lib/use-shop";
 import { BarChart, chartUnit, ShareList } from "@/shared/ui/bar-chart";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
 import { ActionBar, Card } from "@/shared/ui/screen";
@@ -14,8 +15,9 @@ import { Segmented } from "@/shared/ui/segmented";
 import { barsOf, EXPENSE_CATEGORY_LABEL, incomeGroupLabel, STEP_LABEL } from "./labels";
 
 export function Report({ period, today }: { period: Period; today: Day }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
-  const query = useQuery(trpc.reports.report.queryOptions(period));
+  const query = useQuery(trpc.reports.report.queryOptions({ shop, ...period }));
   const [side, setSide] = useState<"income" | "expense">("income");
   const picker = <PeriodLink screen="reports" period={period} today={today} />;
   if (!query.data)
@@ -92,7 +94,7 @@ export function Report({ period, today }: { period: Period; today: Day }) {
       </p>
       <ActionBar>
         <a
-          href={`/reports/export?from=${period.from}&to=${period.to}`}
+          href={path(`/reports/export?from=${period.from}&to=${period.to}`)}
           download
           className="flex min-h-14 items-center justify-center gap-2 rounded-md bg-primary font-semibold text-base text-on-primary"
         >

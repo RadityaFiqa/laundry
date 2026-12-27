@@ -1,8 +1,9 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ShopSettings } from "@/modules/shop/contract";
+import type { ShopSettings } from "@/modules/shops/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { LoadState, Notice } from "@/shared/ui/feedback";
 import { FormError } from "@/shared/ui/field";
@@ -15,12 +16,12 @@ const MESSAGES = [
   { name: "messageCompleted", label: "Selesai, dengan tautan feedback" },
 ] as const;
 
-function Form({ shop }: { shop: ShopSettings }) {
+function Form({ code, shop }: { code: string; shop: ShopSettings }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const save = useMutation(
-    trpc.shop.updateMessages.mutationOptions({
-      onSettled: () => queryClient.invalidateQueries({ queryKey: trpc.shop.pathKey() }),
+    trpc.shops.updateMessages.mutationOptions({
+      onSettled: () => queryClient.invalidateQueries({ queryKey: trpc.shops.pathKey() }),
     }),
   );
   return (
@@ -31,9 +32,12 @@ function Form({ shop }: { shop: ShopSettings }) {
         const form = new FormData(event.currentTarget);
         const text = (name: string) => String(form.get(name));
         save.mutate({
-          messageSaved: text("messageSaved"),
-          messageReady: text("messageReady"),
-          messageCompleted: text("messageCompleted"),
+          shop: code,
+          messages: {
+            messageSaved: text("messageSaved"),
+            messageReady: text("messageReady"),
+            messageCompleted: text("messageCompleted"),
+          },
         });
       }}
     >
@@ -69,7 +73,8 @@ function Form({ shop }: { shop: ShopSettings }) {
 }
 
 export function MessageSettings() {
+  const { shop } = useShop();
   const trpc = useTRPC();
-  const query = useQuery(trpc.shop.settings.queryOptions());
-  return query.data ? <Form shop={query.data} /> : <LoadState query={query} />;
+  const query = useQuery(trpc.shops.settings.queryOptions({ shop }));
+  return query.data ? <Form code={shop} shop={query.data} /> : <LoadState query={query} />;
 }

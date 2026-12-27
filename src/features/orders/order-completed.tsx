@@ -3,6 +3,7 @@ import { MessageCircle, Printer } from "lucide-react";
 import { PrintStatus } from "@/features/printing/print-status";
 import { usePrinter } from "@/features/printing/use-printer";
 import { whatsappUrl } from "@/shared/lib/phone";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
 import { Mascot } from "@/shared/ui/mascot";
@@ -11,6 +12,7 @@ import { receiptOf } from "./print";
 import { useOrder } from "./use-order";
 
 export function OrderCompleted({ id }: { id: string }) {
+  const { path } = useShop();
   const query = useOrder(id);
   const printer = usePrinter();
   if (!query.data) return <LoadState query={query} />;
@@ -19,7 +21,7 @@ export function OrderCompleted({ id }: { id: string }) {
     return (
       <div className="flex flex-col gap-3">
         <p>Cucian ini belum diserahkan.</p>
-        <ButtonLink href={`/orders/${id}`}>Buka nota</ButtonLink>
+        <ButtonLink href={path(`/orders/${id}`)}>Buka nota</ButtonLink>
       </div>
     );
   return (
@@ -61,7 +63,7 @@ export function OrderCompleted({ id }: { id: string }) {
           <MessageCircle aria-hidden size={20} />
           Kirim pesan selesai
         </ButtonLink>
-        <ButtonLink size="md" variant="secondary" href="/orders">
+        <ButtonLink size="md" variant="secondary" href={path("/orders")}>
           Kembali ke pesanan
         </ButtonLink>
       </ActionBar>

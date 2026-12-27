@@ -38,7 +38,7 @@ export function AppUpdates() {
     };
   }, []);
 
-  const isBusy = path.startsWith("/orders/new") || /\/(payment|handover)$/.test(path);
+  const isBusy = path.includes("/orders/new") || /\/(payment|handover)$/.test(path);
   if (!waiting || isBusy) return null;
   return (
     <div

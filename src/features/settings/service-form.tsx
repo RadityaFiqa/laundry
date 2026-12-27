@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Service } from "@/modules/catalog/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
+import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { ChoiceTiles, ToggleCard } from "@/shared/ui/choices";
 import { LoadState } from "@/shared/ui/feedback";
@@ -14,6 +15,7 @@ import { NumberField } from "@/shared/ui/number-field";
 import { ActionBar } from "@/shared/ui/screen";
 
 function Form({ current }: { current?: Service }) {
+  const { shop, path } = useShop();
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -23,7 +25,7 @@ function Form({ current }: { current?: Service }) {
   const [isActive, setIsActive] = useState(current?.isActive ?? true);
   const onSuccess = () => {
     queryClient.invalidateQueries({ queryKey: trpc.catalog.pathKey() });
-    router.replace("/settings/services");
+    router.replace(path("/settings/services"));
   };
   const create = useMutation(trpc.catalog.create.mutationOptions({ onSuccess }));
   const update = useMutation(trpc.catalog.update.mutationOptions({ onSuccess }));
@@ -35,8 +37,8 @@ function Form({ current }: { current?: Service }) {
         event.preventDefault();
         const name = String(new FormData(event.currentTarget).get("name"));
         const service = { name, unit, price: price ?? 0, turnaroundDays: days ?? 0, isActive };
-        if (current) update.mutate({ id: current.id, ...service });
-        else create.mutate(service);
+        if (current) update.mutate({ shop, id: current.id, ...service });
+        else create.mutate({ shop, ...service });
       }}
     >
       <Field
@@ -97,8 +99,12 @@ function Form({ current }: { current?: Service }) {
 }
 
 export function ServiceForm({ id }: { id: string | null }) {
+  const { shop } = useShop();
   const trpc = useTRPC();
-  const query = useQuery({ ...trpc.catalog.services.queryOptions(), enabled: id !== null });
+  const query = useQuery({
+    ...trpc.catalog.services.queryOptions({ shop }),
+    enabled: id !== null,
+  });
   if (id === null) return <Form />;
   if (!query.data) return <LoadState query={query} />;
   const current = query.data.find((service) => service.id === id);
