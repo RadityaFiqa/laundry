@@ -29,6 +29,9 @@ function RecentChanges({ timeZone, now }: { timeZone: string; now: number }) {
       <StaleNotice query={recent} />
       <Card flush>
         <ul>
+          {recent.data.length === 0 && (
+            <li className="py-3 text-[15px] text-text-muted">Belum ada perubahan.</li>
+          )}
           {recent.data.map((item) => (
             <li
               key={item.id}

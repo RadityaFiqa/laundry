@@ -8,7 +8,7 @@ import type { EmployeeRole } from "@/modules/identity/contract";
 import type { OrderDetail as Order } from "@/modules/orders/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
-import { formatDateTime, formatRelative, formatRupiah } from "@/shared/lib/format";
+import { formatDateTime, formatRelativeLower, formatRupiah } from "@/shared/lib/format";
 import { formatPhone } from "@/shared/lib/phone";
 import { useShop } from "@/shared/lib/use-shop";
 import { AmountRow } from "@/shared/ui/amount-row";
@@ -68,7 +68,7 @@ function Summary({ order, now }: { order: Order; now: number }) {
         <div className="flex items-center justify-between gap-3">
           <p className="text-[15px] text-text-muted">
             {order.hasLaundry
-              ? `Janji ${formatRelative(order.dueAt, order.timeZone, now).replace(/^(Hari|Besok|Kemarin)/, (word) => word.toLowerCase())}`
+              ? `Janji ${formatRelativeLower(order.dueAt, order.timeZone, now)}`
               : "Pembelian paket"}
           </p>
           <PaymentChip order={order} />

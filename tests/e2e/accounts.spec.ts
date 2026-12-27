@@ -1,8 +1,9 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { ACCOUNTS, at, stateOf, submitPassword, totp } from "./helpers";
+import { at, stateOf, submitPassword, totp } from "./helpers";
 import { openMailbox } from "./mailbox";
 
 test.use({ storageState: stateOf("owner") });
+test.describe.configure({ mode: "serial" });
 
 let mailbox: Awaited<ReturnType<typeof openMailbox>>;
 test.beforeAll(async () => {
@@ -131,7 +132,8 @@ test("an employee joins, is approved for one branch, and protects the account", 
 
 test("a forgotten password is replaced through the email, once", async ({ browser }) => {
   const page = await newPhone(browser);
-  const email = ACCOUNTS.operator;
+  // Registered above. The shared accounts would lose the sessions that other tests use.
+  const email = "tono@bersih.id";
   await page.goto("/login");
   await page.getByRole("link", { name: "Lupa kata sandi?" }).click();
   await expect(page.getByRole("heading", { name: "Lupa kata sandi?" })).toBeVisible();

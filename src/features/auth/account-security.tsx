@@ -6,7 +6,7 @@ import type { Account } from "@/modules/identity/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { dayOf } from "@/shared/lib/dates";
-import { formatLongDate, formatRelative } from "@/shared/lib/format";
+import { formatLongDate, formatRelativeLower } from "@/shared/lib/format";
 import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
@@ -223,9 +223,7 @@ export function AccountSecurity({
                 <p className="font-medium text-[13px] text-text-muted">
                   {session.isCurrent && `${session.device}, `}
                   {session.isCurrent ? "sejak " : "Sejak "}
-                  {formatRelative(session.signedInAt, timeZone, renderedAt).replace(/^./, (c) =>
-                    c.toLowerCase(),
-                  )}
+                  {formatRelativeLower(session.signedInAt, timeZone, renderedAt)}
                 </p>
               </div>
               {session.isCurrent ? (

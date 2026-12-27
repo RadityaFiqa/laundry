@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Team } from "@/modules/identity/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
-import { formatRelative } from "@/shared/lib/format";
+import { formatRelativeLower } from "@/shared/lib/format";
 import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/confirm-button";
@@ -53,7 +53,7 @@ function PendingPerson({
         <p className="break-words font-medium text-[13px] text-text-muted">
           {person.email}
           <br />
-          Mendaftar {formatRelative(person.requestedAt, clock.timeZone, clock.renderedAt)}
+          Mendaftar {formatRelativeLower(person.requestedAt, clock.timeZone, clock.renderedAt)}
         </p>
       </Card>
       <AccessPicker title="Pilih peran" value={access} shops={shops} onChange={setAccess} />
@@ -109,7 +109,7 @@ function MemberDetail({
             <p className="break-words font-semibold text-[15px]">{member.email}</p>
             <p className="font-medium text-[13px] text-text-muted">
               {member.lastLoginAt
-                ? `Terakhir masuk ${formatRelative(member.lastLoginAt, clock.timeZone, clock.renderedAt)}`
+                ? `Terakhir masuk ${formatRelativeLower(member.lastLoginAt, clock.timeZone, clock.renderedAt)}`
                 : "Belum pernah masuk"}
             </p>
           </div>

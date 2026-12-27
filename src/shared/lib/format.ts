@@ -66,6 +66,12 @@ export function formatRelative(value: string | Date, timeZone: string, now: numb
   return `${names[day] ?? formatDay(day)}, ${formatTime(value, timeZone)}`;
 }
 
+/** The same inside a sentence: "Terakhir masuk hari ini, 17.00" */
+export const formatRelativeLower = (value: string | Date, timeZone: string, now: number) =>
+  formatRelative(value, timeZone, now).replace(/^(Hari|Besok|Kemarin)/, (word) =>
+    word.toLowerCase(),
+  );
+
 /** 1 - 27 Desember 2026 */
 export function formatRange(from: Day, to: Day) {
   if (from === to) return formatLongDate(from);

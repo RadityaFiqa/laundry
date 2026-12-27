@@ -12,7 +12,10 @@ const TONES = {
 export function StatusChip({ tone, children }: { tone: keyof typeof TONES; children: ReactNode }) {
   return (
     <span
-      className={cn("rounded-sm px-2 py-0.5 font-semibold text-[13px] leading-[18px]", TONES[tone])}
+      className={cn(
+        "shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 font-semibold text-[13px] leading-[18px]",
+        TONES[tone],
+      )}
     >
       {children}
     </span>
