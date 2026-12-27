@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!drizzle",
+      "!docs",
+      "!public",
+      "!.next",
+      "!next-env.d.ts",
+      "!test-results",
+      "!playwright-report",
+      "!src/server/db/schema.ts"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "css": { "parser": { "tailwindDirectives": true } }
+}

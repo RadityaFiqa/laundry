@@ -1,0 +1,1 @@
+ALTER TABLE "shop" ALTER COLUMN "time_zone" SET DEFAULT 'Asia/Jakarta';

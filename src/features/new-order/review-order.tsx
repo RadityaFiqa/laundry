@@ -1,0 +1,202 @@
+"use client";
+import { Minus, Pencil, Plus } from "lucide-react";
+import { useEffect } from "react";
+import { ItemRows } from "@/features/orders/item-rows";
+import { errorMessage } from "@/shared/api/errors";
+import { addDays, type Day } from "@/shared/lib/dates";
+import { formatDay, formatRupiah } from "@/shared/lib/format";
+import { formatPhone } from "@/shared/lib/phone";
+import { AmountRow } from "@/shared/ui/amount-row";
+import { Button, ButtonLink } from "@/shared/ui/button";
+import { LoadState } from "@/shared/ui/feedback";
+import { Field, FormError } from "@/shared/ui/field";
+import { ActionBar, Card } from "@/shared/ui/screen";
+import { Segmented } from "@/shared/ui/segmented";
+import { BenefitPicker } from "./benefit-picker";
+import { updateDraft, useDraft } from "./draft";
+import { useSaveOrder } from "./save-order";
+import { useQuote } from "./use-quote";
+
+const nameOfDay = (day: Day, today: Day) =>
+  day === today ? "Hari ini" : day === addDays(today, 1) ? "Besok" : formatDay(day);
+
+export function EmptyDraft() {
+  return (
+    <div className="flex flex-col gap-3">
+      <p>Nota masih kosong. Pilih pelanggan dan layanan dulu.</p>
+      <ButtonLink href="/orders/new">Isi nota</ButtonLink>
+    </div>
+  );
+}
+
+export function ReviewOrder() {
+  const draft = useDraft();
+  const quote = useQuote(draft);
+  const { save, isBusy, error } = useSaveOrder();
+  // The tracking page promises that the feedback discount appears by itself.
+  const voucher =
+    draft?.customer && !draft.benefitChosen && !draft.benefit && !quote.isPlaceholderData
+      ? quote.data?.options.find((option) => option.kind === "voucher" && !option.blocked)
+      : undefined;
+  const voucherId = voucher?.id;
+  useEffect(() => {
+    if (voucherId)
+      updateDraft({ benefit: { kind: "voucher", id: voucherId }, benefitChosen: true });
+  }, [voucherId]);
+  if (draft === undefined) return <p className="text-text-muted">Memuat nota...</p>;
+  if (!draft?.customer || draft.items.length === 0) return <EmptyDraft />;
+  if (!quote.data)
+    return (
+      <>
+        <LoadState query={quote} loading="Menghitung nota..." />
+        {quote.isError && draft.benefit && (
+          <Button
+            size="md"
+            variant="outline"
+            onClick={() => updateDraft({ benefit: null, benefitChosen: true })}
+          >
+            Lepas diskon
+          </Button>
+        )}
+      </>
+    );
+
+  const { data } = quote;
+  const fresh = !quote.isPlaceholderData && !quote.isError;
+  const dueOn = draft.dueOn ?? data.suggestedDueOn;
+  const dates = [
+    addDays(data.suggestedDueOn, -1),
+    data.suggestedDueOn,
+    addDays(data.suggestedDueOn, 1),
+  ].filter((day) => day > data.today || day === data.suggestedDueOn);
+  if (!dates.includes(dueOn)) dates.push(dueOn);
+
+  return (
+    <>
+      <Card>
+        <p className="font-semibold text-[15px]">{draft.customer.name}</p>
+        <p className="font-medium text-[13px] text-text-muted">
+          {formatPhone(draft.customer.whatsapp)}
+        </p>
+      </Card>
+      <Card flush>
+        <ItemRows items={data.items} />
+      </Card>
+      {data.hasLaundry && (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <Segmented
+              label="Siap diambil"
+              showLabel
+              value={dueOn}
+              options={dates
+                .sort()
+                .map((day) => ({ value: day, label: nameOfDay(day, data.today) }))}
+              onChange={(day) => updateDraft({ dueOn: day })}
+            />
+            <div className="flex min-h-12 items-center justify-between gap-3">
+              <p className="font-medium text-[13px] text-text-muted">
+                Pukul 17.00, layanan terlama {data.longestDays} hari.
+              </p>
+              <label className="relative flex min-h-12 shrink-0 items-center font-semibold text-[13px] text-primary-pressed">
+                Tanggal lain
+                <input
+                  type="date"
+                  min={data.today}
+                  value={dueOn}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                  onClick={(event) => event.currentTarget.showPicker?.()}
+                  onChange={(event) =>
+                    event.target.value && updateDraft({ dueOn: event.target.value })
+                  }
+                />
+              </label>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold text-[15px]">Jumlah kantong</p>
+              <p className="font-medium text-[13px] text-text-muted">
+                Satu label untuk tiap kantong
+              </p>
+            </div>
+            <div className="flex items-center">
+              <button
+                type="button"
+                aria-label="Kurangi kantong"
+                disabled={draft.bagCount <= 1}
+                className="grid size-12 cursor-pointer place-items-center rounded-md bg-surface-blue text-primary-pressed disabled:bg-status-received disabled:text-text-muted"
+                onClick={() => updateDraft({ bagCount: draft.bagCount - 1 })}
+              >
+                <Minus aria-hidden size={20} />
+              </button>
+              <output className="w-10 text-center font-semibold tabular-nums">
+                {draft.bagCount}
+              </output>
+              <button
+                type="button"
+                aria-label="Tambah kantong"
+                disabled={draft.bagCount >= 50}
+                className="grid size-12 cursor-pointer place-items-center rounded-md bg-surface-blue text-primary-pressed disabled:bg-status-received disabled:text-text-muted"
+                onClick={() => updateDraft({ bagCount: draft.bagCount + 1 })}
+              >
+                <Plus aria-hidden size={20} />
+              </button>
+            </div>
+          </div>
+          <BenefitPicker
+            options={data.options}
+            value={draft.benefit}
+            onChange={(benefit) => updateDraft({ benefit, benefitChosen: true })}
+          />
+        </>
+      )}
+      <Field
+        label="Catatan"
+        icon={Pencil}
+        placeholder="Noda, luntur, parfum"
+        autoComplete="off"
+        maxLength={200}
+        value={draft.notes}
+        onChange={(event) => updateDraft({ notes: event.target.value })}
+      />
+      <FormError message={errorMessage(error ?? quote.error)} />
+      <ActionBar>
+        {data.benefit && (
+          <div className="flex flex-col gap-1">
+            <AmountRow label="Subtotal" muted>
+              {formatRupiah(data.subtotal)}
+            </AmountRow>
+            <AmountRow label={data.benefit.label} muted>
+              -{formatRupiah(data.benefit.amount)}
+            </AmountRow>
+          </div>
+        )}
+        <AmountRow label="Total" size="large">
+          {formatRupiah(data.total)}
+        </AmountRow>
+        {data.total === 0 ? (
+          <Button disabled={isBusy || !fresh} onClick={() => save(draft, 0, null)}>
+            Simpan nota
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            {!data.sellsPackage && (
+              <Button
+                variant="secondary"
+                className="shrink-0"
+                disabled={isBusy || !fresh}
+                onClick={() => save(draft, data.total, null)}
+              >
+                Bayar nanti
+              </Button>
+            )}
+            <ButtonLink href="/orders/new/payment" className="flex-1">
+              Bayar
+            </ButtonLink>
+          </div>
+        )}
+      </ActionBar>
+    </>
+  );
+}

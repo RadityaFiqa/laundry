@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+/* Values come from the design system "Sistem desain POS laundry". */
+@theme {
+  --color-background: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-surface-blue: #e6effb;
+  --color-border: #e3e9f0;
+  --color-border-control: #71839a;
+  --color-text: #142238;
+  --color-text-muted: #4c5d75;
+  --color-primary: #1f57c8;
+  --color-primary-pressed: #17439c;
+  --color-on-primary: #ffffff;
+  --color-highlight: #f6db93;
+  --color-status-received: #e6ebf1;
+  --color-status-received-text: #3f4f66;
+  --color-status-processing: #d3e3fa;
+  --color-status-processing-text: #17439c;
+  --color-status-ready: #f6db93;
+  --color-status-ready-text: #4f3900;
+  --color-status-completed: #d5eddf;
+  --color-status-completed-text: #17573a;
+  --color-status-alert: #a8321b;
+  --color-status-alert-text: #ffffff;
+  --color-sky: #8fb6ee;
+  --color-blush: #f4b9a7;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}

@@ -1,0 +1,65 @@
+# The shop's server: Caddy for HTTPS, the app, and PostgreSQL. Only Caddy is reachable from outside.
+name: laundryku
+
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://laundryku:${POSTGRES_PASSWORD:?}@db:5432/laundryku
+  APP_ORIGIN: https://${DOMAIN:?}
+  TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?}
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [app]
+
+  app:
+    build:
+      context: ..
+      target: app
+      args:
+        BUILD_ID: ${BUILD_ID:-}
+    restart: unless-stopped
+    environment: *app-environment
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+  migrate:
+    build:
+      context: ..
+      target: tools
+    environment: *app-environment
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: laundryku
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: laundryku
+    # Failed statements would otherwise be logged with customer data in them.
+    command: ["postgres", "-c", "log_min_error_statement=panic", "-c", "log_error_verbosity=terse"]
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laundryku -d laundryku"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:
+  db:

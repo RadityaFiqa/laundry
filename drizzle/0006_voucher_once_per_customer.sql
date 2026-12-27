@@ -1,0 +1,1 @@
+ALTER TABLE "vouchers" ADD CONSTRAINT "vouchers_customer_id_key" UNIQUE("customer_id");
