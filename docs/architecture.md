@@ -270,7 +270,7 @@ Membeli bahan cukup dicatat sekali: satu transaksi menyimpan pengeluaran di `exp
 
 Setiap orang masuk dengan email dan kata sandi. Verifikasi 2 langkah dengan Google Authenticator opsional, dan disarankan untuk Pemilik.
 
-1. **Laundry baru mendaftar sendiri.** Pemilik mengisi nama laundry, cabang, dan email. Kata sandi dibuat dari tautan email, sehingga alamatnya pasti miliknya.
+1. **Laundry baru mendaftar sendiri.** Pemilik mengisi nama laundry, WhatsApp, dan email. Cabang pertama memakai nama laundry. Kata sandi dibuat dari tautan email, sehingga alamatnya pasti miliknya.
 2. **Karyawan bergabung lewat tautan Pemilik.** Akunnya baru bisa dipakai setelah Pemilik memilih peran dan cabang.
 3. **Lupa kata sandi.** Tautan dikirim lewat email, atau dibuatkan Pemilik. Tautan berlaku 30 menit, sekali pakai, dan paling banyak tiga email per jam. Setelah kata sandi diganti, semua sesi berakhir.
 4. **Verifikasi 2 langkah.** Yang mengaktifkannya mendapat 10 kode cadangan. Reset kata sandi tidak mematikannya.

@@ -23,7 +23,7 @@ test("registers a laundry and opens its first branch", async ({ browser }) => {
   await page.goto("/login");
   await page.getByRole("link", { name: "Daftarkan di sini" }).click();
   await page.getByLabel("Nama laundry").fill("Bersih Jaya");
-  await page.getByLabel("WhatsApp cabang").fill("0812-0000-1111");
+  await page.getByLabel("WhatsApp laundry").fill("0812-0000-1111");
   await page.getByLabel("Nama Anda").fill("Tono");
   await page.getByLabel("Email").fill("tono@bersih.id");
   await page.getByLabel("Kata sandi", { exact: true }).fill("cuci bersih wangi");
@@ -34,7 +34,7 @@ test("registers a laundry and opens its first branch", async ({ browser }) => {
   await page.getByLabel("Kata sandi", { exact: true }).fill("cuci bersih wangi");
   await page.getByRole("button", { name: "Buka laundry saya" }).click();
   await expect(page.getByRole("heading", { name: "Pesanan" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Pusat/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Bersih Jaya/ })).toBeVisible();
 
   // Another laundry's branch looks like one that does not exist.
   expect((await page.goto(at("/orders")))?.status()).toBe(404);
@@ -52,9 +52,9 @@ test("registers a laundry and opens its first branch", async ({ browser }) => {
   await page.getByRole("button", { name: /Cabang Barat/ }).click();
   await page
     .getByRole("dialog")
-    .getByRole("link", { name: /^Pusat/ })
+    .getByRole("link", { name: /^Bersih Jaya/ })
     .click();
-  await expect(page.getByRole("button", { name: /Pusat/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Bersih Jaya/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pengaturan" })).toBeVisible();
   await page.goto("/dashboard");
   await expect(page.getByRole("link", { name: /Cabang Barat/ })).toBeVisible();

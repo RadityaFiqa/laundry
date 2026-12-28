@@ -24,6 +24,12 @@ const accountExists = (to: string): Delivery => ({
   }),
 });
 
+/** The first branch carries the name of the laundry, and can be renamed in the settings. */
+export const firstShop = (input: Pick<RegisterBusinessInput, "businessName" | "whatsapp">) => ({
+  name: input.businessName,
+  whatsapp: input.whatsapp,
+});
+
 /**
  * Creates a laundry with its first branch and owner. Nobody can sign in until the link in the
  * email is opened. The answer is the same for a known email. Registering again before that
@@ -41,7 +47,7 @@ export async function registerBusiness(input: RegisterBusinessInput): Promise<De
       if (!current || current.approvedAt || current.role !== "owner") return null;
       const { businessId } = current;
       await repository.updateBusiness(tx, businessId, { name: input.businessName });
-      await repository.updateFirstShop(tx, businessId, input.shop);
+      await repository.updateFirstShop(tx, businessId, firstShop(input));
       await repository.updateEmployee(tx, current.id, { name: input.name, passwordHash });
       // An older email no longer opens it with the password that was replaced.
       await repository.consumeLinksOf(tx, current.id, now);
@@ -61,7 +67,7 @@ export async function registerBusiness(input: RegisterBusinessInput): Promise<De
     // Two forms with the same new email at once: the other one won.
     if (!created) throw new AppError("CONFLICT", "Coba kirim sekali lagi.");
     await repository.insertFirstShop(tx, {
-      ...input.shop,
+      ...firstShop(input),
       businessId: business.id,
       code: newCode(6),
     });

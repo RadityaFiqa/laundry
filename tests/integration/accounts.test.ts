@@ -74,7 +74,7 @@ const step = async (token: string) => (await getSession(token))?.step;
 
 const registration = {
   businessName: "Bersih Jaya",
-  shop: { name: "Pusat", whatsapp: "6281234567890" },
+  whatsapp: "6281234567890",
   name: "Tono",
   email: "tono@bersih.id",
   password: "sandi awal tono",
@@ -118,7 +118,7 @@ it("takes a new laundry from the form into its first branch", async () => {
   const tono = session?.employee as Employee;
   const [shop] = await listShops(tono);
   const actor = await enterShop(tono, shop?.code ?? "");
-  expect(actor.shopName).toBe("Pusat");
+  expect(actor.shopName).toBe("Bersih Jaya");
   expect((await getOrderBoard(actor)).orders).toEqual([]);
   expect(await listShops(owner)).toHaveLength(2);
 });

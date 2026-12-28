@@ -3,6 +3,7 @@ import { inTransaction } from "@/server/db/client";
 import { AppError } from "@/shared/lib/app-error";
 import type { RegisterBusinessInput } from "./contract";
 import { hashPassword, newCode, newTemporaryPassword } from "./crypto";
+import { firstShop } from "./registration";
 import * as repository from "./repository";
 
 /**
@@ -18,7 +19,7 @@ export async function createBusiness(input: Omit<RegisterBusinessInput, "passwor
       joinCode: newCode(12),
     });
     await repository.insertFirstShop(tx, {
-      ...input.shop,
+      ...firstShop(input),
       businessId: business.id,
       code: newCode(6),
     });

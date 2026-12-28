@@ -50,7 +50,7 @@ Laundry mendaftar sendiri, lalu Pemiliknya mengatur cabang dan karyawan.
 
 | Fitur | Yang bisa dilakukan | Rilis |
 | --- | --- | --- |
-| Daftarkan laundry | Membuat laundry, cabang pertama, dan akun Pemilik; kata sandi dibuat dari tautan email | Rilis 1 |
+| Daftarkan laundry | Membuat laundry, cabang pertama dengan nama yang sama, dan akun Pemilik; kata sandi dibuat dari tautan email | Rilis 1 |
 | Karyawan bergabung | Mendaftar lewat tautan dari Pemilik, lalu menunggu persetujuan | Rilis 1 |
 | Persetujuan karyawan | Pemilik memilih peran dan cabang, atau menolak; pendaftaran bisa ditutup | Rilis 1 |
 | Reset kata sandi | Meminta tautan lewat email, atau memakai tautan yang dibuatkan Pemilik | Rilis 1 |

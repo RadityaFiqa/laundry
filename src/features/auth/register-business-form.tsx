@@ -1,6 +1,6 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import { Mail, MapPin, Phone, Store, User } from "lucide-react";
+import { Mail, Phone, Store, User } from "lucide-react";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { Button } from "@/shared/ui/button";
@@ -38,7 +38,7 @@ export function RegisterBusinessForm() {
         const text = (key: string) => String(data.get(key));
         register.mutate({
           businessName: text("businessName"),
-          shop: { name: text("shopName"), whatsapp: text("whatsapp") },
+          whatsapp: text("whatsapp"),
           name: text("name"),
           email: text("email"),
           password: text("password"),
@@ -58,16 +58,7 @@ export function RegisterBusinessForm() {
         required
       />
       <Field
-        label="Nama cabang pertama"
-        name="shopName"
-        placeholder="Contoh: Pusat"
-        icon={MapPin}
-        defaultValue="Pusat"
-        maxLength={80}
-        required
-      />
-      <Field
-        label="WhatsApp cabang"
+        label="WhatsApp laundry"
         name="whatsapp"
         placeholder="0812-0000-0000"
         icon={Phone}
@@ -93,7 +84,6 @@ export function RegisterBusinessForm() {
         required
       />
       <NewPasswordField />
-      <Notice>Kami kirim tautan ke email Anda untuk membuka laundry ini.</Notice>
       <FormError message={errorMessage(register.error)} />
       <ActionBar>
         <Button type="submit" disabled={register.isPending}>

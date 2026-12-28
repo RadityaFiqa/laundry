@@ -50,10 +50,10 @@ export const shopDetailsSchema = z.object({
   whatsapp: phoneSchema,
 });
 
-/** A new laundry. It opens after the link in the email, which proves the address. */
+/** A new laundry. Its first branch gets the same name. It opens after the link in the email, which proves the address. */
 export const registerBusinessInput = z.object({
   businessName: label("Isi nama laundry."),
-  shop: shopDetailsSchema,
+  whatsapp: phoneSchema,
   name: label("Isi nama Anda."),
   email: emailSchema,
   password: newPassword,

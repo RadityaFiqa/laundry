@@ -6,15 +6,9 @@ import { AppError } from "@/shared/lib/app-error";
 
 /**
  * Makes a laundry with its first branch and owner without email, for a server that cannot send
- * any. Usage: pnpm run owner:create ["Laundry" "Branch" whatsapp "Name" email].
+ * any. Usage: pnpm run owner:create ["Laundry" whatsapp "Name" email].
  */
-const QUESTIONS = [
-  "Nama laundry: ",
-  "Nama cabang pertama: ",
-  "WhatsApp cabang: ",
-  "Nama Pemilik: ",
-  "Email Pemilik: ",
-];
+const QUESTIONS = ["Nama laundry: ", "WhatsApp laundry: ", "Nama Pemilik: ", "Email Pemilik: "];
 const answers = process.argv.slice(2);
 if (answers.length < QUESTIONS.length) {
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
@@ -22,10 +16,10 @@ if (answers.length < QUESTIONS.length) {
     answers.push(await prompt.question(question));
   prompt.close();
 }
-const [businessName, shopName, whatsapp, name, email] = answers;
+const [businessName, whatsapp, name, email] = answers;
 const input = registerBusinessInput
   .omit({ password: true })
-  .safeParse({ businessName, shop: { name: shopName, whatsapp }, name, email });
+  .safeParse({ businessName, whatsapp, name, email });
 try {
   if (!input.success) throw new AppError("VALIDATION", input.error.issues[0]?.message ?? "");
   const { temporaryPassword } = await createBusiness(input.data);
