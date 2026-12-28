@@ -5,12 +5,12 @@ import { cache } from "react";
 import {
   can,
   type Employee,
-  enterShop,
   getSession,
   type Permission,
   type ShopActor,
 } from "@/modules/identity";
 import { AppError } from "@/shared/lib/app-error";
+import { openShop } from "./shop";
 
 const secure = process.env.NODE_ENV === "production";
 const COOKIE = secure ? "__Host-lk_session" : "lk_session";
@@ -71,7 +71,7 @@ export async function requirePageEmployee(permission?: Permission): Promise<Empl
 export async function requirePageShop(code: string, permission?: Permission): Promise<ShopActor> {
   const employee = await requirePageEmployee(permission);
   try {
-    return await enterShop(employee, code);
+    return await openShop(employee, code);
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
     throw error;

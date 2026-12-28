@@ -114,8 +114,13 @@ test("changes a price without touching stored orders", async ({ page }) => {
 test.describe(() => {
   test.use({ storageState: stateOf("cashier") });
   test("keeps money screens and the export away from the cashier", async ({ page }) => {
-    for (const path of ["/dashboard", "/reports", "/expenses", "/supplies", "/promotions"])
-      expect((await page.goto(at(path)))?.status(), path).toBe(404);
+    for (const path of ["/dashboard", "/reports", "/expenses", "/supplies", "/promotions"]) {
+      await page.goto(at(path));
+      await expect(
+        page.getByRole("heading", { name: "Halaman tidak ditemukan" }),
+        path,
+      ).toBeVisible();
+    }
     const month = "from=2026-12-01&to=2026-12-31";
     expect((await page.request.get(at(`/reports/export?${month}`))).status()).toBe(403);
     await page.goto(at("/settings"));

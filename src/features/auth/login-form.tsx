@@ -11,7 +11,9 @@ export function LoginForm() {
   const trpc = useTRPC();
   const router = useRouter();
   // The first page sends people on to whichever step they still have to finish.
-  const login = useMutation(trpc.auth.login.mutationOptions({ onSuccess: () => router.push("/") }));
+  const login = useMutation(
+    trpc.auth.login.mutationOptions({ onSuccess: () => router.replace("/") }),
+  );
   return (
     <form
       className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"

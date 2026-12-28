@@ -1,10 +1,10 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { MessageCircle } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
+import { useGo } from "@/shared/lib/navigation";
 import { openWhatsapp } from "@/shared/lib/open-whatsapp";
 import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
@@ -17,7 +17,7 @@ import { useChangeStatus, useOrder } from "./use-order";
 export function MarkReady({ id, canMessage }: { id: string; canMessage: boolean }) {
   const { shop, path } = useShop();
   const trpc = useTRPC();
-  const router = useRouter();
+  const go = useGo();
   const order = useOrder(id);
   const shelves = useQuery(trpc.orders.shelves.queryOptions({ shop }));
   const change = useChangeStatus(id);
@@ -38,7 +38,7 @@ export function MarkReady({ id, canMessage }: { id: string; canMessage: boolean 
       { shop, id, from: status, to: "ready", shelf },
       {
         onSuccess: () => {
-          router.replace(path("/orders"));
+          go(path("/orders"));
           if (message) openWhatsapp(customer.whatsapp, messages.ready);
         },
       },

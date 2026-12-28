@@ -1,7 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { Package, User } from "lucide-react";
-import Link from "next/link";
 import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
 import {
@@ -17,6 +16,7 @@ import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/confirm-button";
 import { LoadState } from "@/shared/ui/feedback";
+import { Link } from "@/shared/ui/link";
 import { ActionBar, Card } from "@/shared/ui/screen";
 import { clearDraft, useDraft } from "./draft";
 import { useQuote } from "./use-quote";

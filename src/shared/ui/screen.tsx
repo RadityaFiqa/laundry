@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
+import { Link } from "@/shared/ui/link";
 
 /** Page frame. `nav` leaves room for the bottom navigation. */
 export function Screen({

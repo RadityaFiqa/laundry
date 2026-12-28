@@ -1,9 +1,9 @@
 import { Calendar, ChevronDown } from "lucide-react";
-import Link from "next/link";
 import type { Period } from "@/modules/expenses/contract";
 import type { Day } from "@/shared/lib/dates";
 import { formatRange } from "@/shared/lib/format";
 import { useShop } from "@/shared/lib/use-shop";
+import { Link } from "@/shared/ui/link";
 import { type PeriodScreen, PRESET_LABEL, presetOf } from "./presets";
 
 export function PeriodLink({

@@ -1,7 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, Star } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import type { FeedbackItem } from "@/modules/feedback/contract";
 import { errorMessage } from "@/shared/api/errors";
@@ -13,6 +12,7 @@ import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState, Notice, StaleNotice } from "@/shared/ui/feedback";
 import { FormError } from "@/shared/ui/field";
+import { Link } from "@/shared/ui/link";
 import { Card } from "@/shared/ui/screen";
 import { Segmented } from "@/shared/ui/segmented";
 import { StatusChip } from "@/shared/ui/status-chip";

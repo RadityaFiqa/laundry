@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
-import { THEME_COOKIE, type Theme } from "@/shared/lib/theme";
+import { useEffect, useState } from "react";
+import { THEME_COOKIE, type Theme, themeSchema } from "@/shared/lib/theme";
 import { Segmented } from "@/shared/ui/segmented";
 
 type Choice = Theme | "system";
@@ -8,6 +8,10 @@ const YEAR = 31_536_000;
 
 export function ThemePicker({ initial }: { initial: Theme | undefined }) {
   const [choice, setChoice] = useState<Choice>(initial ?? "system");
+  // This screen is loaded ahead, so `initial` can be older than the last choice.
+  useEffect(() => {
+    setChoice(themeSchema.safeParse(document.documentElement.dataset.theme).data ?? "system");
+  }, []);
   return (
     <Segmented<Choice>
       showLabel

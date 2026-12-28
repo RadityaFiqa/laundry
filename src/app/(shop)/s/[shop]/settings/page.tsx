@@ -10,6 +10,7 @@ import { requirePageShop } from "@/server/http/session";
 import { formatRupiah } from "@/shared/lib/format";
 import { THEME_COOKIE, themeSchema } from "@/shared/lib/theme";
 import { LinkList } from "@/shared/ui/link-list";
+import { RefreshOnOpen } from "@/shared/ui/refresh-on-open";
 import { Screen } from "@/shared/ui/screen";
 
 async function ownerItems(owner: ShopActor, path: (to: string) => string) {
@@ -68,6 +69,7 @@ export default async function SettingsPage({ params }: PageProps<"/s/[shop]/sett
   };
   return (
     <Screen nav>
+      <RefreshOnOpen />
       <ShopSwitcher
         shop={shop}
         name={actor.shopName}

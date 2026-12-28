@@ -1,7 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { MessageCircle } from "lucide-react";
-import Link from "next/link";
 import { useTRPC } from "@/shared/api/trpc";
 import type { Day } from "@/shared/lib/dates";
 import { formatDay, formatLongDate, formatQuantity, formatRupiah } from "@/shared/lib/format";
@@ -9,6 +8,7 @@ import { whatsappUrl } from "@/shared/lib/phone";
 import { useShop } from "@/shared/lib/use-shop";
 import { ButtonLink } from "@/shared/ui/button";
 import { LoadState, Notice, StaleNotice } from "@/shared/ui/feedback";
+import { Link } from "@/shared/ui/link";
 import { ActionBar, Card, ScreenHeader } from "@/shared/ui/screen";
 import { StatusChip } from "@/shared/ui/status-chip";
 import { PACKAGE_STATE_LABEL } from "./labels";

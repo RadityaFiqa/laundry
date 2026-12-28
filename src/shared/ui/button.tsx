@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
 import { type ComponentProps, useSyncExternalStore } from "react";
 import { cn } from "@/shared/lib/cn";
+import { Link } from "@/shared/ui/link";
 
 const VARIANTS = {
   primary: "bg-primary text-on-primary active:brightness-90",

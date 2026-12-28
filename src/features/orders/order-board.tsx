@@ -1,7 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { ScanLine, Search } from "lucide-react";
-import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import type { OrderCard } from "@/modules/orders/contract";
 import { useTRPC } from "@/shared/api/trpc";
@@ -9,6 +8,7 @@ import { cn } from "@/shared/lib/cn";
 import { useShop } from "@/shared/lib/use-shop";
 import { ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
+import { Link } from "@/shared/ui/link";
 import { OrderListItem } from "./order-list-item";
 
 const GROUPS = {

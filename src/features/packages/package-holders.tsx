@@ -1,11 +1,11 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import type { PackageHolder } from "@/modules/packages/contract";
 import { useTRPC } from "@/shared/api/trpc";
 import { formatQuantity, formatShortDate } from "@/shared/lib/format";
 import { useShop } from "@/shared/lib/use-shop";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
+import { Link } from "@/shared/ui/link";
 import { Card } from "@/shared/ui/screen";
 import { StatusChip } from "@/shared/ui/status-chip";
 import { warningsOf } from "./labels";

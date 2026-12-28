@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { Link } from "@/shared/ui/link";
 
 /** One line in a flush card that opens something. */
 export function LinkRow({

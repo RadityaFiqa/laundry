@@ -1,6 +1,5 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTRPC } from "@/shared/api/trpc";
 import {
@@ -10,6 +9,7 @@ import {
   lineTotal,
   type Unit,
 } from "@/shared/lib/format";
+import { useGo } from "@/shared/lib/navigation";
 import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
@@ -29,13 +29,13 @@ function QuantityForm({
   current: number;
 }) {
   const { shop, path } = useShop();
-  const router = useRouter();
+  const go = useGo();
   const [text, setText] = useState(current > 0 ? String(current).replace(".", ",") : "");
   const quantity = Number(text.replace(",", ".")) || 0;
   const isWeight = product.unit === "kg";
   const save = (value: number) => {
     setItem(shop, { kind, id: product.id, quantity: value });
-    router.push(path("/orders/new"));
+    go(path("/orders/new"));
   };
   return (
     <>

@@ -1,7 +1,6 @@
 "use client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Flashlight, X } from "lucide-react";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readQrFromCamera } from "@/features/devices/qr-reader";
 import { nextStage, STATUS_LABEL } from "@/features/orders/labels";
@@ -16,6 +15,7 @@ import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
 import { LoadState } from "@/shared/ui/feedback";
 import { Field, FormError } from "@/shared/ui/field";
+import { Link } from "@/shared/ui/link";
 
 type Found = { orderId: string; bag: number | null };
 

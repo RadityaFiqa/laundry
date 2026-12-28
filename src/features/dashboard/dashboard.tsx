@@ -1,7 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Package, TicketPercent, Wallet } from "lucide-react";
-import Link from "next/link";
 import { METHOD_LABEL } from "@/features/payments/labels";
 import { PeriodLink } from "@/features/period/period-link";
 import { barsOf } from "@/features/reports/labels";
@@ -14,6 +13,7 @@ import { useShop } from "@/shared/lib/use-shop";
 import { BarChart } from "@/shared/ui/bar-chart";
 import { ButtonLink } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
+import { Link } from "@/shared/ui/link";
 import { Card } from "@/shared/ui/screen";
 
 function Comparison({

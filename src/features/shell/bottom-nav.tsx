@@ -1,7 +1,7 @@
 import { ChartColumn, ClipboardList, type LucideIcon, Settings, UsersRound } from "lucide-react";
-import Link from "next/link";
 import type { EmployeeRole } from "@/modules/identity/contract";
 import { cn } from "@/shared/lib/cn";
+import { Link } from "@/shared/ui/link";
 
 const ITEMS: {
   href: "/orders" | "/customers" | "/dashboard" | "/settings";
@@ -43,6 +43,8 @@ export function BottomNav({
         <Link
           key={href}
           href={`/s/${shop}${href}`}
+          // The other menus load ahead. A copy of the open one could be older than what is on it.
+          prefetch={href !== current}
           aria-current={href === current ? "page" : undefined}
           className={cn(
             "flex flex-1 flex-col items-center justify-center gap-1 text-[13px] leading-[18px]",

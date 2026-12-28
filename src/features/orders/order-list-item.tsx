@@ -1,9 +1,9 @@
-import Link from "next/link";
 import type { OrderCard } from "@/modules/orders/contract";
 import { cn } from "@/shared/lib/cn";
 import { dayOf } from "@/shared/lib/dates";
 import { formatRelative, formatTime } from "@/shared/lib/format";
 import { useShop } from "@/shared/lib/use-shop";
+import { Link } from "@/shared/ui/link";
 import { StatusChip } from "@/shared/ui/status-chip";
 import { LateChip, PaymentChip, StageChip } from "./order-chips";
 

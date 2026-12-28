@@ -1,6 +1,5 @@
 "use client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
 import { clearAllDrafts } from "@/features/new-order/draft";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
@@ -9,14 +8,12 @@ import { FormError } from "@/shared/ui/field";
 
 export function LogoutButton() {
   const trpc = useTRPC();
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const logout = useMutation(
     trpc.auth.logout.mutationOptions({
       onSuccess: () => {
-        queryClient.clear();
         clearAllDrafts();
-        router.replace("/login");
+        // A full load, so no screen or data of this person stays in memory for the next one.
+        window.location.replace("/login");
       },
     }),
   );
@@ -25,7 +22,7 @@ export function LogoutButton() {
       <Button
         size="md"
         variant="outline"
-        disabled={logout.isPending}
+        disabled={logout.isPending || logout.isSuccess}
         onClick={() => logout.mutate()}
       >
         Keluar

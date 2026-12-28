@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { CustomerTab } from "@/modules/customers/contract";
 import { cn } from "@/shared/lib/cn";
+import { Link } from "@/shared/ui/link";
 
 const TABS: { value: CustomerTab; label: string }[] = [
   { value: "all", label: "Semua" },

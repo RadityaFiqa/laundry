@@ -1,5 +1,4 @@
 import { Plus } from "lucide-react";
-import Link from "next/link";
 import { LogoutButton } from "@/features/auth/logout-button";
 import { ShopList } from "@/features/shops/shop-list";
 import { can } from "@/modules/identity";
@@ -7,6 +6,7 @@ import { requirePageEmployee } from "@/server/http/session";
 import { Hydrate } from "@/server/trpc/hydrate";
 import { trpc } from "@/server/trpc/server";
 import { ButtonLink } from "@/shared/ui/button";
+import { Link } from "@/shared/ui/link";
 import { Screen } from "@/shared/ui/screen";
 
 export default async function ShopsPage() {

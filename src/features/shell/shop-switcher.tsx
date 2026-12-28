@@ -1,11 +1,11 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { ChartColumn, Check, ChevronsUpDown, Plus } from "lucide-react";
-import Link from "next/link";
 import { useRef } from "react";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
+import { Link } from "@/shared/ui/link";
 
 const ROW = "flex min-h-14 items-center gap-3 rounded-md px-3 font-semibold text-base";
 

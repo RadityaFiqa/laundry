@@ -1,9 +1,9 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import Link from "next/link";
 import { useTRPC } from "@/shared/api/trpc";
 import { LoadState, Notice, StaleNotice } from "@/shared/ui/feedback";
+import { Link } from "@/shared/ui/link";
 import { workloadText } from "./labels";
 
 export function ShopList() {

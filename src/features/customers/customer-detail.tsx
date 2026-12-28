@@ -1,7 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { History, MessageCircle, Pencil } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { chooseCustomer } from "@/features/new-order/draft";
 import { STATUS_LABEL } from "@/features/orders/labels";
 import { PACKAGE_STATE_LABEL } from "@/features/packages/labels";
@@ -9,6 +8,7 @@ import { Quota } from "@/features/packages/quota";
 import type { OwnedPackage } from "@/modules/packages/contract";
 import { useTRPC } from "@/shared/api/trpc";
 import { formatLongDate, formatRupiah, formatShortDate } from "@/shared/lib/format";
+import { useGo } from "@/shared/lib/navigation";
 import { formatPhone } from "@/shared/lib/phone";
 import { useShop } from "@/shared/lib/use-shop";
 import { Button, ButtonLink } from "@/shared/ui/button";
@@ -49,7 +49,7 @@ function Figure({ label, children }: { label: string; children: string }) {
 export function CustomerDetail({ id }: { id: string }) {
   const { shop, path } = useShop();
   const trpc = useTRPC();
-  const router = useRouter();
+  const go = useGo();
   const query = useQuery(trpc.customers.detail.queryOptions({ shop, id }));
   const back = path("/customers");
   if (!query.data)
@@ -164,7 +164,7 @@ export function CustomerDetail({ id }: { id: string }) {
             onClick={() => {
               const { name, whatsapp } = customer;
               chooseCustomer(shop, { id, name, whatsapp });
-              router.push(path("/orders/new"));
+              go(path("/orders/new"));
             }}
           >
             Nota baru

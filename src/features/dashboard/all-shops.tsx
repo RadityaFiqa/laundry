@@ -1,6 +1,5 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { PeriodLink } from "@/features/period/period-link";
 import type { Period } from "@/modules/expenses/contract";
 import type { AllShops as AllShopsData } from "@/modules/reports/contract";
@@ -8,6 +7,7 @@ import { useTRPC } from "@/shared/api/trpc";
 import type { Day } from "@/shared/lib/dates";
 import { formatNumber, formatRupiah } from "@/shared/lib/format";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
+import { Link } from "@/shared/ui/link";
 import { Card } from "@/shared/ui/screen";
 
 function attentionText({ late, held, ready }: AllShopsData["shops"][number]["attention"]) {

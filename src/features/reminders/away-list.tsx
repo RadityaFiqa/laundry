@@ -1,12 +1,12 @@
 "use client";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { type AwayCustomer, DAILY_LIMIT } from "@/modules/reminders/contract";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber, formatRupiah, formatShortDate } from "@/shared/lib/format";
+import { useGo } from "@/shared/lib/navigation";
 import { useShop } from "@/shared/lib/use-shop";
 import { Button } from "@/shared/ui/button";
 import { LoadState, StaleNotice } from "@/shared/ui/feedback";
@@ -93,7 +93,7 @@ function Row({
 export function AwayList({ isOwner }: { isOwner: boolean }) {
   const { shop, path } = useShop();
   const trpc = useTRPC();
-  const router = useRouter();
+  const go = useGo();
   const [days, setDays] = useState<number | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const list = useInfiniteQuery(
@@ -178,7 +178,7 @@ export function AwayList({ isOwner }: { isOwner: boolean }) {
             disabled={selected.length === 0}
             onClick={() => {
               startQueue(shop, selected);
-              router.push(path("/customers/remind"));
+              go(path("/customers/remind"));
             }}
           >
             {selected.length === 0

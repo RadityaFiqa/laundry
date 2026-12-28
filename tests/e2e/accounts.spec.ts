@@ -95,7 +95,8 @@ test("an employee joins, is approved for one branch, and protects the account", 
   await expect(page.getByText("Cabang Timur")).toBeVisible();
   const mine = new URL(page.url()).pathname.replace("/orders", "");
   expect((await page.goto(at("/orders")))?.status()).toBe(404);
-  expect((await page.goto(`${mine}/settings/employees`))?.status()).toBe(404);
+  await page.goto(`${mine}/settings/employees`);
+  await expect(page.getByRole("heading", { name: "Halaman tidak ditemukan" })).toBeVisible();
   expect((await page.request.get("/api/trpc/employees.team")).status()).toBe(403);
 
   // Two-step verification is a choice, and one code turns it on.

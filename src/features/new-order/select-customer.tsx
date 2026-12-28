@@ -1,17 +1,17 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { CustomerPicker } from "@/features/customers/customer-picker";
+import { useGo } from "@/shared/lib/navigation";
 import { useShop } from "@/shared/lib/use-shop";
 import { chooseCustomer } from "./draft";
 
 export function SelectCustomer({ next }: { next: string }) {
   const { shop } = useShop();
-  const router = useRouter();
+  const go = useGo();
   return (
     <CustomerPicker
       onChoose={({ id, name, whatsapp }) => {
         chooseCustomer(shop, { id, name, whatsapp });
-        router.push(next);
+        go(next);
       }}
     />
   );

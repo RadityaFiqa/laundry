@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { OrderBoard } from "@/features/orders/order-board";
 import { BottomNav } from "@/features/shell/bottom-nav";
 import { ShopSwitcher } from "@/features/shell/shop-switcher";
 import { requirePageShop } from "@/server/http/session";
 import { Hydrate } from "@/server/trpc/hydrate";
 import { trpc } from "@/server/trpc/server";
+import { Link } from "@/shared/ui/link";
 import { Screen } from "@/shared/ui/screen";
 
 export default async function OrdersPage({ params }: PageProps<"/s/[shop]/orders">) {

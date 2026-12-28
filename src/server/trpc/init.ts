@@ -1,9 +1,9 @@
 import "server-only";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { ZodError, z } from "zod";
-import { enterShop } from "@/modules/identity";
 import { AppError, type ErrorCode } from "@/shared/lib/app-error";
 import { requireEmployee } from "../http/session";
+import { openShop } from "../http/shop";
 import { logError } from "../log";
 
 const TRPC_CODE = {
@@ -65,5 +65,5 @@ export const employeeProcedure = publicProcedure.use(signedIn);
 export const shopProcedure = employeeProcedure
   .input(z.object({ shop: z.string().max(20) }))
   .use(async ({ ctx, input, next }) =>
-    next({ ctx: { actor: await enterShop(ctx.actor, input.shop) } }),
+    next({ ctx: { actor: await openShop(ctx.actor, input.shop) } }),
   );

@@ -108,13 +108,21 @@ src/
 
 Semua layar toko membaca dan menulis lewat tRPC dan React Query. Halaman pelanggan dirender di server saja, supaya ringan di HP mana pun.
 
-1. Halaman memeriksa sesi, lalu memuat data awal langsung dari router tRPC. Kasir langsung melihat isi, bukan layar memuat.
+1. Halaman memeriksa sesi, lalu memuat data awal langsung dari router tRPC. Selama menunggu, `loading.tsx` tampil begitu tautan ditekan.
 2. React Query melanjutkan data itu di HP dan memuat ulang berkala.
 3. Saat kasir mengubah status, kartu berpindah seketika. Bila server menolak, kartu kembali dan alasannya tampil.
 4. Setiap perubahan mengirim status yang dilihat kasir. Bila orang lain sudah mengubahnya, server menolak dan data terbaru dimuat.
 5. Penulisan tidak diulang otomatis. ID nota dan pembayaran dibuat di HP, sehingga menekan dua kali tidak menggandakan data.
 
 Perubahan data memakai tRPC, bukan Server Action. ID Server Action [bisa berubah setiap build](https://nextjs.org/docs/messages/failed-to-find-server-action), padahal aplikasi di HP kasir bisa terbuka seharian saat versi baru dipasang. Nama prosedur tRPC tetap sama.
+
+## Berpindah layar
+
+- **Tiap folder yang berisi beberapa layar punya `loading.tsx`.** Batas memuat hanya bereaksi pada segmen tepat di bawahnya, jadi satu berkas di atas tidak cukup.
+- **Menu bawah dimuat penuh lebih dulu** (`prefetch` di `bottom-nav.tsx`), paling lama 5 menit. React Query memperbarui datanya saat layar dibuka. Layar yang ditulis server, yaitu Pengaturan, memakai `RefreshOnOpen`.
+- **Layout cabang memeriksa cabang sebelum layar memuat dikirim**, supaya cabang yang tidak terjangkau tetap dijawab 404. Layar yang tidak boleh dibuka suatu peran menampilkan "Halaman tidak ditemukan", tetapi statusnya 200 karena jawaban sudah mulai dikirim. Isinya tidak ikut terkirim.
+- **Tombol kembali HP menuju Pesanan, lalu keluar.** Riwayat berisi Pesanan dan paling banyak satu layar di atasnya. Layar toko memakai `Link` dari `shared/ui/link` dan `useGo`, bukan `next/link` dan `router.push`.
+- **Keluar akun memuat ulang halaman**, supaya layar yang tersimpan tidak terlihat orang berikutnya.
 
 ## Penamaan
 

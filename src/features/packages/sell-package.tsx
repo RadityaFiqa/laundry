@@ -1,12 +1,12 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
 import { CustomerPicker } from "@/features/customers/customer-picker";
 import { PaymentPad } from "@/features/payments/payment-pad";
 import { useTRPC } from "@/shared/api/trpc";
 import { formatLongDate, formatQuantity, formatRupiah, formatShortDate } from "@/shared/lib/format";
+import { useGo } from "@/shared/lib/navigation";
 import { formatPhone } from "@/shared/lib/phone";
 import { createStoredValue } from "@/shared/lib/stored-value";
 import { useShop } from "@/shared/lib/use-shop";
@@ -123,7 +123,7 @@ function ChoosePackage({ customerId }: { customerId: string }) {
 export function PayPackage({ customerId, packageId }: { customerId: string; packageId: string }) {
   const { shop, path } = useShop();
   const trpc = useTRPC();
-  const router = useRouter();
+  const go = useGo();
   const queryClient = useQueryClient();
   const { packages } = useSale(customerId);
   const sell = useMutation(
@@ -138,7 +138,7 @@ export function PayPackage({ customerId, packageId }: { customerId: string; pack
           trpc.reports.pathKey(),
         ])
           queryClient.invalidateQueries({ queryKey });
-        router.replace(path(`/orders/${order.id}/saved`));
+        go(path(`/orders/${order.id}/saved`));
       },
       // The price may have changed in the meantime.
       onError: () => queryClient.invalidateQueries({ queryKey: trpc.packages.pathKey() }),
@@ -183,11 +183,9 @@ export function PayPackage({ customerId, packageId }: { customerId: string; pack
 
 export function SellPackage({ customerId }: { customerId: string | null }) {
   const { path } = useShop();
-  const router = useRouter();
+  const go = useGo();
   if (customerId) return <ChoosePackage key={customerId} customerId={customerId} />;
   return (
-    <CustomerPicker
-      onChoose={({ id }) => router.push(path(`/customers/packages/new?customer=${id}`))}
-    />
+    <CustomerPicker onChoose={({ id }) => go(path(`/customers/packages/new?customer=${id}`))} />
   );
 }
