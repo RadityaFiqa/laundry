@@ -4,24 +4,15 @@ import { env } from "@/server/env";
 import { isMailEnabled, sendMail } from "@/server/mail";
 import { AppError } from "@/shared/lib/app-error";
 import type { Employee } from "./access";
-import type {
-  ConfirmRegistrationInput,
-  EmployeeAccessInput,
-  JoinInput,
-  RegisterBusinessInput,
-} from "./contract";
-import { hashPassword, hashToken, newCode, verifyPassword } from "./crypto";
-import { authorize, MAX_PENDING_JOINS, UNFINISHED_DAYS } from "./domain";
-import { type Delivery, deadLink, mailLink, NOTHING_TO_SEND } from "./password-links";
+import type { EmployeeAccessInput, JoinInput, RegisterBusinessInput } from "./contract";
+import { hashPassword, newCode } from "./crypto";
+import { authorize, MAX_PENDING_JOINS } from "./domain";
+import { type Delivery, NOTHING_TO_SEND } from "./password-links";
 import * as repository from "./repository";
-import { openSession } from "./session-service";
 
+const loginLink = () => new URL("/login", env().APP_ORIGIN).href;
 const accountExists = (to: string): Delivery => ({
-  delivery: sendMail({
-    to,
-    subject: "Anda sudah punya akun LaundryKu",
-    text: `Email ini sudah terdaftar. Masuk di ${env().APP_ORIGIN}/login, atau pakai Lupa kata sandi di halaman itu.\n\nAbaikan email ini bila Anda tidak mencoba mendaftar.`,
-  }),
+  delivery: sendMail({ to, template: "account-exists", data: { link: loginLink() } }),
 });
 
 /** The first branch carries the name of the laundry, and can be renamed in the settings. */
@@ -31,28 +22,16 @@ export const firstShop = (input: Pick<RegisterBusinessInput, "businessName" | "w
 });
 
 /**
- * Creates a laundry with its first branch and owner. Nobody can sign in until the link in the
- * email is opened. The answer is the same for a known email. Registering again before that
- * replaces what was typed the first time, so a mistyped name or password is no dead end.
+ * Creates a laundry with its first branch and owner, who can sign in right away. The answer is the
+ * same for a known email, and that person hears about it by email. Whoever owns an address that
+ * somebody else registered can take the account over with a password reset.
  */
 export async function registerBusiness(input: RegisterBusinessInput): Promise<Delivery> {
   if (!isMailEnabled())
     throw new AppError("RULE_VIOLATION", "Pendaftaran belum dibuka. Coba lagi nanti.");
-  const now = new Date();
   const passwordHash = await hashPassword(input.password);
   const owner = await inTransaction(null, async (tx) => {
-    const known = await repository.findByEmail(tx, input.email);
-    if (known) {
-      const current = await repository.lockEmployee(tx, known.id);
-      if (!current || current.approvedAt || current.role !== "owner") return null;
-      const { businessId } = current;
-      await repository.updateBusiness(tx, businessId, { name: input.businessName });
-      await repository.updateFirstShop(tx, businessId, firstShop(input));
-      await repository.updateEmployee(tx, current.id, { name: input.name, passwordHash });
-      // An older email no longer opens it with the password that was replaced.
-      await repository.consumeLinksOf(tx, current.id, now);
-      return { ...current, name: input.name };
-    }
+    if (await repository.findByEmail(tx, input.email)) return null;
     const business = await repository.insertBusiness(tx, {
       name: input.businessName,
       joinCode: newCode(12),
@@ -63,6 +42,7 @@ export async function registerBusiness(input: RegisterBusinessInput): Promise<De
       email: input.email,
       passwordHash,
       role: "owner",
+      approvedAt: new Date(),
     });
     // Two forms with the same new email at once: the other one won.
     if (!created) throw new AppError("CONFLICT", "Coba kirim sekali lagi.");
@@ -71,55 +51,30 @@ export async function registerBusiness(input: RegisterBusinessInput): Promise<De
       businessId: business.id,
       code: newCode(6),
     });
+    await repository.insertActivity(tx, created, {
+      action: "business_registered",
+      subjectId: created.id,
+    });
     return created;
   });
   if (!owner) return accountExists(input.email);
-  return mailLink(
-    "/register/confirm",
-    owner,
-    "Selesaikan pendaftaran LaundryKu",
-    `Buka tautan ini, lalu masukkan kata sandi yang Anda buat untuk mulai memakai LaundryKu di ${input.businessName}:`,
-  );
+  return {
+    delivery: sendMail({
+      to: owner.email,
+      template: "welcome",
+      data: {
+        name: owner.name,
+        businessName: input.businessName,
+        email: owner.email,
+        link: loginLink(),
+      },
+    }),
+  };
 }
 
-/**
- * The link proves the address, the password proves it is the same person who registered.
- * Without the second check, a stranger could register somebody else's email with a password of
- * their own and wait for the owner of that address to open the link.
- */
-export async function confirmRegistration(
-  input: ConfirmRegistrationInput,
-  userAgent: string | null = null,
-) {
-  const now = new Date();
-  const result = await inTransaction(null, async (tx) => {
-    const id = await repository.consumeLink(tx, hashToken(input.token), now);
-    const owner = id && (await repository.lockEmployee(tx, id));
-    if (!owner || owner.approvedAt || owner.role !== "owner") throw deadLink();
-    if (!(await verifyPassword(owner.passwordHash, input.password)))
-      // Rolls back, so the link can be tried again until it expires.
-      throw new AppError(
-        "INVALID_CREDENTIALS",
-        "Kata sandi tidak sama dengan yang Anda buat saat mendaftar. Lupa? Daftar sekali lagi dengan email yang sama.",
-      );
-    await repository.updateEmployee(tx, owner.id, { approvedAt: now, passwordChangedAt: now });
-    await repository.insertActivity(tx, owner, {
-      action: "business_registered",
-      subjectId: owner.id,
-    });
-    return openSession(tx, owner, userAgent, now);
-  });
-  return result;
-}
-
-/** Runs once a day, see instrumentation.ts. */
-export async function removeUnfinished() {
-  const before = new Date(Date.now() - UNFINISHED_DAYS * 86_400_000);
-  return inTransaction(null, async (tx) => {
-    await repository.deleteExpired(tx, before);
-    return repository.deleteUnfinished(tx, before);
-  });
-}
+/** Sessions and links that ended a week ago. Runs once a day, see instrumentation.ts. */
+export const removeExpired = () =>
+  repository.deleteExpired(db(), new Date(Date.now() - 7 * 86_400_000));
 
 export async function getJoinPage(joinCode: string) {
   const business = await repository.findBusiness(db(), { joinCode });

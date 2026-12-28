@@ -15,12 +15,11 @@ export { authorize, can, type Permission } from "./domain";
 export { createPasswordLink, requestPasswordReset, setPassword } from "./password-links";
 export {
   approveEmployee,
-  confirmRegistration,
   getJoinPage,
   joinBusiness,
   registerBusiness,
   rejectEmployee,
-  removeUnfinished,
+  removeExpired,
   replaceJoinLink,
   setRegistrationOpen,
 } from "./registration";

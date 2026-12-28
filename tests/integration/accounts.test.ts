@@ -6,7 +6,6 @@ import {
   changeOwnPassword,
   changePassword,
   completeLogin,
-  confirmRegistration,
   createPasswordLink,
   disableTwoFactor,
   type Employee,
@@ -23,7 +22,7 @@ import {
   recoverLogin,
   registerBusiness,
   rejectEmployee,
-  removeUnfinished,
+  removeExpired,
   replaceJoinLink,
   requestPasswordReset,
   resetTwoFactor,
@@ -45,12 +44,13 @@ import {
   employees,
   passwordResets,
 } from "@/server/db/schema";
+import type { Mail } from "@/server/mail";
 import { freshSeed, fulfilled } from "./helpers";
 
-const mail = vi.hoisted(() => ({ sent: [] as { to: string; subject: string; text: string }[] }));
+const mail = vi.hoisted(() => ({ sent: [] as Mail[] }));
 vi.mock("@/server/mail", () => ({
   isMailEnabled: () => true,
-  sendMail: async (message: (typeof mail.sent)[number]) => void mail.sent.push(message),
+  sendMail: async (message: Mail) => void mail.sent.push(message),
 }));
 
 let data: Awaited<ReturnType<typeof freshSeed>>;
@@ -100,20 +100,16 @@ async function withTwoFactor() {
 
 it("takes a new laundry from the form into its first branch", async () => {
   await registerBusiness(registration);
-  expect(lastMail()?.to).toBe(registration.email);
-  await expect(startLogin(registration)).rejects.toMatchObject({ code: "RULE_VIOLATION" });
-
-  const token = tokenIn(lastMail()?.text);
-  // Whoever registered somebody else's address does not get in through them.
-  await expect(confirmRegistration({ token, password: "bukan sandinya" })).rejects.toMatchObject({
-    code: "INVALID_CREDENTIALS",
-  });
-  const opened = await confirmRegistration({ token, password: registration.password });
-  const session = await getSession(opened.token);
+  expect(mail.sent).toMatchObject([
+    {
+      to: registration.email,
+      template: "welcome",
+      data: { name: "Tono", businessName: "Bersih Jaya", email: registration.email },
+    },
+  ]);
+  // The email says it is done, and it is: the password from the form works at once.
+  const session = await getSession((await startLogin(registration)).token);
   expect(session).toMatchObject({ step: "ready", employee: { role: "owner", name: "Tono" } });
-  await expect(
-    confirmRegistration({ token, password: registration.password }),
-  ).rejects.toMatchObject({ code: "RULE_VIOLATION" });
 
   const tono = session?.employee as Employee;
   const [shop] = await listShops(tono);
@@ -127,9 +123,14 @@ it("answers the same for an email that already has an account", async () => {
   const count = await db().$count(businesses);
   await registerBusiness({ ...registration, email: data.owner.email });
   expect(await db().$count(businesses)).toBe(count);
+  // Nothing about the account changed, its password least of all.
+  await expect(
+    startLogin({ email: data.owner.email, password: registration.password }),
+  ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
+  await ownerLogin();
   expect(lastMail()).toMatchObject({
     to: data.owner.email,
-    subject: "Anda sudah punya akun LaundryKu",
+    template: "account-exists",
   });
 });
 
@@ -139,16 +140,15 @@ it("makes one laundry when the form is sent several times at once", async () => 
   expect(await db().$count(businesses)).toBe(count + 1);
 });
 
-it("removes registrations nobody finished after a week, and nothing else", async () => {
-  await registerBusiness(registration);
-  const count = await db().$count(businesses);
-  await removeUnfinished();
-  expect(await db().$count(businesses)).toBe(count);
+it("removes links that ended more than a week ago, and nothing else", async () => {
+  await requestPasswordReset(data.owner.email);
+  await removeExpired();
+  expect(await db().$count(passwordResets)).toBe(1);
   await db()
-    .update(businesses)
-    .set({ createdAt: new Date(Date.now() - 8 * 86_400_000) });
-  await removeUnfinished();
-  expect(await db().$count(businesses)).toBe(count - 1);
+    .update(passwordResets)
+    .set({ expiresAt: new Date(Date.now() - 8 * 86_400_000) });
+  await removeExpired();
+  expect(await db().$count(passwordResets)).toBe(0);
   expect(await db().$count(employees)).toBe(3);
 });
 
@@ -203,7 +203,7 @@ it("lets the owner close registration, replace the link, and turn people away", 
 it("changes a password through a link once, and signs every phone out", async () => {
   const { token: session } = await ownerLogin();
   await requestPasswordReset(data.owner.email);
-  const token = tokenIn(lastMail()?.text);
+  const token = tokenIn(lastMail()?.data.link);
   const password = "kata sandi baru raka";
   const results = await Promise.allSettled([1, 2, 3].map(() => setPassword({ token, password })));
   expect(fulfilled(results)).toBe(1);
@@ -223,7 +223,7 @@ it("sends at most three links an hour, refuses an old one, and says nothing abou
     .update(passwordResets)
     .set({ expiresAt: new Date(Date.now() - 1000) });
   await expect(
-    setPassword({ token: tokenIn(lastMail()?.text), password: "kata sandi baru raka" }),
+    setPassword({ token: tokenIn(lastMail()?.data.link), password: "kata sandi baru raka" }),
   ).rejects.toMatchObject({ code: "RULE_VIOLATION" });
 });
 

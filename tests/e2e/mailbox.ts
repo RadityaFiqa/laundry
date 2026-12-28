@@ -33,6 +33,9 @@ export async function openMailbox(port = 2525) {
   });
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
   return {
+    /** Whether the newest message to this address holds this text. */
+    has: (email: string, text: string) =>
+      messages.findLast((message) => message.includes(`To: ${email}`))?.includes(text) ?? false,
     /** The link in the newest message to this address, or null. */
     linkTo(email: string, path: string) {
       const text = messages.findLast((message) => message.includes(`To: ${email}`));

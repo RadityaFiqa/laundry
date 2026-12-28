@@ -2,10 +2,10 @@ const DAY = 86_400_000;
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { removeUnfinished } = await import("@/modules/identity");
+    const { removeExpired } = await import("@/modules/identity");
     const { logError } = await import("@/server/log");
-    const clean = () => removeUnfinished().catch((error) => logError({ path: "cleanup" }, error));
-    // Registrations nobody finished, and sessions and links that ended a week ago.
+    const clean = () => removeExpired().catch((error) => logError({ path: "cleanup" }, error));
+    // Sessions and links that ended a week ago.
     setTimeout(clean, 60_000).unref();
     setInterval(clean, DAY).unref();
   }

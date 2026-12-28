@@ -28,11 +28,13 @@ test("registers a laundry and opens its first branch", async ({ browser }) => {
   await page.getByLabel("Email").fill("tono@bersih.id");
   await page.getByLabel("Kata sandi", { exact: true }).fill("cuci bersih wangi");
   await page.getByRole("button", { name: "Daftarkan laundry" }).click();
-  await expect(page.getByRole("heading", { name: "Periksa email Anda" })).toBeVisible();
-
-  await page.goto(await linkTo("tono@bersih.id", "/register/confirm"));
+  await expect(page.getByRole("heading", { name: "Terima kasih sudah mendaftar" })).toBeVisible();
+  // The email only says so. Its link goes to the page to sign in.
+  await expect.poll(() => mailbox.has("tono@bersih.id", "panda.png")).toBe(true);
+  await page.getByRole("link", { name: "Masuk" }).click();
+  await page.getByLabel("Email").fill("tono@bersih.id");
   await page.getByLabel("Kata sandi", { exact: true }).fill("cuci bersih wangi");
-  await page.getByRole("button", { name: "Buka laundry saya" }).click();
+  await page.getByRole("button", { name: "Masuk" }).click();
   await expect(page.getByRole("heading", { name: "Pesanan" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Bersih Jaya/ })).toBeVisible();
 

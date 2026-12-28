@@ -203,43 +203,6 @@ export async function updateBusiness(
   await db.update(businesses).set(values).where(eq(businesses.id, id));
 }
 
-/** Only while the registration is unfinished, when there is exactly one branch. */
-export async function updateFirstShop(
-  db: Executor,
-  businessId: string,
-  values: Partial<typeof shops.$inferInsert>,
-) {
-  await db.update(shops).set(values).where(eq(shops.businessId, businessId));
-}
-
-/** Laundries whose owner never opened the link. Nothing else can exist in them yet. */
-export async function deleteUnfinished(tx: Executor, before: Date) {
-  const approved = tx
-    .select({ one: sql`1` })
-    .from(employees)
-    .where(and(eq(employees.businessId, businesses.id), isNotNull(employees.approvedAt)));
-  const rows = await tx
-    .select({ id: businesses.id })
-    .from(businesses)
-    .where(and(lt(businesses.createdAt, before), sql`not ${exists(approved)}`))
-    .for("update");
-  const ids = rows.map((row) => row.id);
-  if (ids.length === 0) return 0;
-  const people = tx
-    .select({ id: employees.id })
-    .from(employees)
-    .where(inArray(employees.businessId, ids));
-  const branches = tx.select({ id: shops.id }).from(shops).where(inArray(shops.businessId, ids));
-  await tx.delete(passwordResets).where(inArray(passwordResets.employeeId, people));
-  await tx.delete(sessions).where(inArray(sessions.employeeId, people));
-  await tx.delete(activityLogs).where(inArray(activityLogs.businessId, ids));
-  await tx.delete(employees).where(inArray(employees.businessId, ids));
-  await tx.delete(shopOpeningHours).where(inArray(shopOpeningHours.shopId, branches));
-  await tx.delete(shops).where(inArray(shops.businessId, ids));
-  await tx.delete(businesses).where(inArray(businesses.id, ids));
-  return ids.length;
-}
-
 export async function deleteExpired(db: Executor, before: Date) {
   await db.delete(sessions).where(lt(sessions.expiresAt, before));
   await db.delete(passwordResets).where(lt(passwordResets.expiresAt, before));

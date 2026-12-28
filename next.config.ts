@@ -8,7 +8,11 @@ const config: NextConfig = {
   env: { BUILD_ID: buildId },
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["@node-rs/argon2", "pg"],
+  serverExternalPackages: ["@node-rs/argon2", "handlebars", "nodemailer", "pg"],
+  // Read while running, so the build cannot find them by itself.
+  outputFileTracingIncludes: {
+    "/api/trpc/*": ["./src/server/mail/templates/*", "./src/server/mail/images/*"],
+  },
   async headers() {
     return [
       {

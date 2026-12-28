@@ -3,7 +3,6 @@ import {
   changeOwnPassword,
   changePassword,
   completeLogin,
-  confirmRegistration,
   disableTwoFactor,
   enableTwoFactor,
   endSession,
@@ -21,7 +20,6 @@ import {
   accountSchema,
   changeOwnPasswordInput,
   changePasswordInput,
-  confirmRegistrationInput,
   disableTwoFactorInput,
   joinInput,
   loginInput,
@@ -67,13 +65,6 @@ export const authRouter = router({
     await limitAddress("register");
     if (mayMail(input.email)) deliver((await registerBusiness(input)).delivery);
   }),
-
-  confirmRegistration: publicProcedure
-    .input(confirmRegistrationInput)
-    .mutation(async ({ input }) => {
-      await limitAddress("reset");
-      await open(await confirmRegistration(input, await userAgent()));
-    }),
 
   join: publicProcedure.input(joinInput).mutation(async ({ input }) => {
     await limitAddress("join");

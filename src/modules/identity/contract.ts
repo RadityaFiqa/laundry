@@ -50,7 +50,7 @@ export const shopDetailsSchema = z.object({
   whatsapp: phoneSchema,
 });
 
-/** A new laundry. Its first branch gets the same name. It opens after the link in the email, which proves the address. */
+/** A new laundry. Its first branch gets the same name. The owner signs in right away. */
 export const registerBusinessInput = z.object({
   businessName: label("Isi nama laundry."),
   whatsapp: phoneSchema,
@@ -70,9 +70,6 @@ export const joinInput = z.object({
 export type JoinInput = z.output<typeof joinInput>;
 
 const token = z.string().min(1, "Tautan tidak lengkap. Buka lagi dari pesannya.").max(100);
-export const confirmRegistrationInput = z.object({ token, password: knownPassword });
-export type ConfirmRegistrationInput = z.infer<typeof confirmRegistrationInput>;
-
 // --- Passwords and two-step verification
 
 export const requestResetInput = z.object({ email: emailSchema });

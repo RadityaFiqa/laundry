@@ -79,12 +79,7 @@ export async function startLogin(input: LoginInput, userAgent: string | null = n
     throw new AppError("INVALID_CREDENTIALS", "Email atau kata sandi salah.");
   }
   if (!employee.approvedAt)
-    throw new AppError(
-      "RULE_VIOLATION",
-      employee.role === "owner"
-        ? "Pendaftaran belum selesai. Buka tautan yang kami kirim ke email Anda."
-        : "Akun Anda masih menunggu persetujuan Pemilik.",
-    );
+    throw new AppError("RULE_VIOLATION", "Akun Anda masih menunggu persetujuan Pemilik.");
   if (found.suspendedAt)
     throw new AppError("RULE_VIOLATION", "Laundry ini sedang dinonaktifkan. Hubungi kami.");
   if (!employee.totpEnabledAt)

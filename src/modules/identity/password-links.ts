@@ -13,10 +13,8 @@ import * as repository from "./repository";
 export type Delivery = { delivery: Promise<void> };
 export const NOTHING_TO_SEND: Delivery = { delivery: Promise.resolve() };
 
-const FOOTER = `Tautan berlaku ${LINK_MINUTES} menit dan hanya bisa dipakai sekali. Abaikan email ini bila Anda tidak memintanya.`;
-
 /** The token sits after "#", so it never reaches server or proxy logs. */
-async function createLink(path: string, employeeId: string, createdBy: string | null) {
+async function createLink(employeeId: string, createdBy: string | null) {
   const token = newToken();
   await repository.insertLink(db(), {
     tokenHash: hashToken(token),
@@ -24,21 +22,7 @@ async function createLink(path: string, employeeId: string, createdBy: string | 
     createdBy,
     expiresAt: new Date(Date.now() + LINK_MINUTES * 60_000),
   });
-  return new URL(`${path}#${token}`, env().APP_ORIGIN).href;
-}
-
-export async function mailLink(
-  path: "/set-password" | "/register/confirm",
-  employee: { id: string; name: string; email: string },
-  subject: string,
-  intro: string,
-): Promise<Delivery> {
-  const hourAgo = new Date(Date.now() - 3_600_000);
-  if ((await repository.countRecentLinks(db(), employee.id, hourAgo)) >= MAX_LINKS_PER_HOUR)
-    return NOTHING_TO_SEND;
-  const link = await createLink(path, employee.id, null);
-  const text = `Halo ${employee.name},\n\n${intro}\n${link}\n\n${FOOTER}`;
-  return { delivery: sendMail({ to: employee.email, subject, text }) };
+  return new URL(`/set-password#${token}`, env().APP_ORIGIN).href;
 }
 
 const mayChoosePassword = (employee: { isActive: boolean; approvedAt: Date | null } | undefined) =>
@@ -49,12 +33,17 @@ export async function requestPasswordReset(email: string): Promise<Delivery> {
   if (!isMailEnabled()) return NOTHING_TO_SEND;
   const employee = await repository.findByEmail(db(), email);
   if (!employee || !mayChoosePassword(employee)) return NOTHING_TO_SEND;
-  return mailLink(
-    "/set-password",
-    employee,
-    "Buat kata sandi baru LaundryKu",
-    "Buka tautan ini untuk membuat kata sandi baru:",
-  );
+  const hourAgo = new Date(Date.now() - 3_600_000);
+  if ((await repository.countRecentLinks(db(), employee.id, hourAgo)) >= MAX_LINKS_PER_HOUR)
+    return NOTHING_TO_SEND;
+  const link = await createLink(employee.id, null);
+  return {
+    delivery: sendMail({
+      to: employee.email,
+      template: "reset-password",
+      data: { name: employee.name, link, minutes: LINK_MINUTES },
+    }),
+  };
 }
 
 /** For people who cannot open their email. The owner shares the link in person or by chat. */
@@ -67,7 +56,7 @@ export async function createPasswordLink(actor: Employee, employeeId: string) {
     throw new AppError("NOT_FOUND", "Akun ini tidak ditemukan atau tidak aktif.");
   if (employee.id === actor.id)
     throw new AppError("RULE_VIOLATION", "Ganti kata sandi Anda sendiri di Keamanan akun.");
-  const link = await createLink("/set-password", employee.id, actor.id);
+  const link = await createLink(employee.id, actor.id);
   await inTransaction(actor.id, (tx) =>
     repository.insertActivity(tx, actor, {
       action: "password_link_created",

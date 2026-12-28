@@ -24,7 +24,7 @@ Diperbarui setiap kali satu bagian selesai. Pekerjaan ada di branch `phase-2`, s
 
 - Pengaturan tidak memakai pilihan cabang per layar. Nama cabang di atas layar membuka menu pindah cabang, dan isi Pengaturan mengikuti cabang yang dibuka. Layar 62 bagian "Harga cabang" karena itu tidak dibuat.
 - Commit bagian A juga memuat kode akun dari bagian B dan C, karena sesi dan hak cabang tidak bisa dikompilasi terpisah.
-- Pendaftaran hanya meminta nama laundry; cabang pertama memakai nama yang sama dan bisa diganti di Pengaturan. Ini berbeda dari gambar layar 50.
+- Pendaftaran hanya meminta nama laundry; cabang pertama memakai nama yang sama dan bisa diganti di Pengaturan. Akun langsung aktif tanpa membuka tautan, dan email hanya berisi ucapan selamat. Ini berbeda dari gambar layar 50.
 - Nilai awal pengingat: lama tidak mencuci 60 hari, jarak 30 hari, diskon Rp10.000, berlaku 30 hari. Semuanya diubah di Pengaturan.
 - Tanpa `SMTP_URL`, email dicetak ke terminal selama pengembangan.
 

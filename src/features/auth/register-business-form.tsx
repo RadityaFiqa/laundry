@@ -3,12 +3,12 @@ import { useMutation } from "@tanstack/react-query";
 import { Mail, Phone, Store, User } from "lucide-react";
 import { errorMessage } from "@/shared/api/errors";
 import { useTRPC } from "@/shared/api/trpc";
-import { Button } from "@/shared/ui/button";
+import { Button, ButtonLink } from "@/shared/ui/button";
 import { Notice } from "@/shared/ui/feedback";
 import { Field, FormError } from "@/shared/ui/field";
 import { onSubmit } from "@/shared/ui/on-submit";
 import { ActionBar } from "@/shared/ui/screen";
-import { BackToLogin, SignInHint } from "./auth-footer";
+import { SignInHint } from "./auth-footer";
 import { NewPasswordField } from "./new-password-field";
 import { News } from "./news";
 
@@ -19,15 +19,16 @@ export function RegisterBusinessForm() {
   if (register.isSuccess)
     return (
       <div className="flex flex-1 flex-col gap-4">
-        <News pose="waving" title="Periksa email Anda">
-          Kami mengirim tautan ke {register.variables.email}. Buka tautan itu untuk mulai memakai
-          LaundryKu. Tautan berlaku 30 menit.
+        <News pose="celebrating" title="Terima kasih sudah mendaftar">
+          Masuk dengan email dan kata sandi yang baru Anda buat. Kabarnya juga kami kirim ke{" "}
+          {register.variables.email}.
         </News>
         <Notice>
-          Belum masuk? Lihat folder spam, atau daftar sekali lagi setelah beberapa menit.
+          Tidak bisa masuk? Mungkin email ini sudah punya akun. Pakai Lupa kata sandi di halaman
+          masuk.
         </Notice>
         <ActionBar>
-          <BackToLogin />
+          <ButtonLink href="/login">Masuk</ButtonLink>
         </ActionBar>
       </div>
     );

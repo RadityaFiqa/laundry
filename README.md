@@ -17,7 +17,7 @@ pnpm run dev
 
 Buka http://localhost:3000. Memakai port lain? Samakan `APP_ORIGIN` di `.env`, karena server menolak login dari alamat yang berbeda. Masukkan kunci dari `db:seed` ke Google Authenticator untuk mendapat kode.
 
-`db:seed` hanya untuk database pengembangan yang masih kosong. Laundry sungguhan mendaftar di `/register`: isi nama laundry, WhatsApp, dan email, lalu buka tautan di email. Selama pengembangan, email dicetak ke terminal. Server tanpa email memakai `pnpm run owner:create`, yang membuat laundry, cabang pertama, dan akun Pemilik.
+`db:seed` hanya untuk database pengembangan yang masih kosong. Laundry sungguhan mendaftar di `/register`: isi formulirnya, lalu langsung masuk. Selama pengembangan, email dicetak ke terminal. Server tanpa email memakai `pnpm run owner:create`, yang membuat laundry, cabang pertama, dan akun Pemilik.
 
 | Isi `.env`                                          | Untuk                                                                                                                                                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

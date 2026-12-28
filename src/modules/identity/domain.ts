@@ -9,8 +9,6 @@ export const LINK_MINUTES = 30;
 export const MAX_LINKS_PER_HOUR = 3;
 /** Keeps strangers from filling the approval list. */
 export const MAX_PENDING_JOINS = 20;
-/** A laundry whose owner never opened the email link is removed after this. */
-export const UNFINISHED_DAYS = 7;
 
 const PERMISSIONS = {
   "orders:read": ["owner", "cashier", "operator"],
